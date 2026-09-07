@@ -5,6 +5,7 @@ import com.pos.backend.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.UUID;
@@ -14,19 +15,20 @@ import java.util.stream.Collectors;
 // can be reused later (e.g. a sync endpoint) without any changes here.
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
 
     @Transactional
     public CategoryResponse createCategory(CategoryRequest request) {
+        System.out.println("Creating category: " + request.getName() + " with status: " + request.getStatus());
         if (categoryRepository.existsByNameIgnoreCase(request.getName())) {
             throw new DuplicateResourceException("Category already exists: " + request.getName());
         }
-
         Category category = Category.builder()
                 .name(request.getName())
-                .status("ACTIVE")
+                .status(request.getStatus())
                 .build();
 
         return toResponse(categoryRepository.save(category));
