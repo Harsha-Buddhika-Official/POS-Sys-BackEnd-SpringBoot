@@ -22,7 +22,6 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse createCategory(CategoryRequest request) {
-        System.out.println("Creating category: " + request.getName() + " with status: " + request.getStatus());
         if (categoryRepository.existsByNameIgnoreCase(request.getName())) {
             throw new DuplicateResourceException("Category already exists: " + request.getName());
         }
@@ -80,6 +79,14 @@ public class CategoryService {
         Category category = findCategoryOrThrow(id);
         category.setStatus("ACTIVE");
         categoryRepository.save(category);
+    }
+
+    @Transactional
+    public void deleteCategory(UUID id) {
+        Category category = findCategoryOrThrow(id);
+//        log.info(id);
+        System.out.println(id);
+        categoryRepository.delete(category);
     }
 
     private Category findCategoryOrThrow(UUID id) {
