@@ -31,7 +31,7 @@ public class CategoryController {
         return ResponseEntity.ok(categoryService.getAllCategories());
     }
 
-    // e.g. GET /api/categories/active — used by the Product form's dropdown
+    // Used by the Product form's category dropdown
     @GetMapping("/active")
     public ResponseEntity<List<CategoryResponse>> getActive() {
         return ResponseEntity.ok(categoryService.getActiveCategories());
@@ -51,12 +51,6 @@ public class CategoryController {
     @PatchMapping("/{id}/reactivate")
     public ResponseEntity<Void> reactivate(@PathVariable UUID id) {
         categoryService.reactivateCategory(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable UUID id) {
-        categoryService.deleteCategory(id);
         return ResponseEntity.noContent().build();
     }
 }

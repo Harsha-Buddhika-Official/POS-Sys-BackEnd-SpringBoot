@@ -3,16 +3,14 @@ package com.pos.backend.category;
 import com.pos.backend.common.exception.DuplicateResourceException;
 import com.pos.backend.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-// HTTP-agnostic on purpose — same reasoning as ProductService: this logic
-// can be reused later (e.g. a sync endpoint) without any changes here.
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -22,12 +20,16 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse createCategory(CategoryRequest request) {
-        if (categoryRepository.existsByNameIgnoreCase(request.getName())) {
-            throw new DuplicateResourceException("Category already exists: " + request.getName());
+        String name = request.getName().trim();
+        log.info("Creating category — name: {}", name);
+
+        if (categoryRepository.existsByNameIgnoreCase(name)) {
+            throw new DuplicateResourceException("Category already exists: " + name);
         }
+
         Category category = Category.builder()
-                .name(request.getName())
-                .status(request.getStatus())
+                .name(name)
+                .status("ACTIVE")
                 .build();
 
         return toResponse(categoryRepository.save(category));
@@ -37,15 +39,14 @@ public class CategoryService {
         return toResponse(findCategoryOrThrow(id));
     }
 
-    // Admin category list — shows both ACTIVE and INACTIVE, with the UI
-    // responsible for visually muting inactive ones (never hidden entirely).
+    // Admin category list — every status, full detail.
     public List<CategoryResponse> getAllCategories() {
         return categoryRepository.findAll().stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
-    // Used by the Product form's category dropdown — only sellable categories.
+    // Used by the Product form's category dropdown — active only.
     public List<CategoryResponse> getActiveCategories() {
         return categoryRepository.findByStatus("ACTIVE").stream()
                 .map(this::toResponse)
@@ -55,13 +56,14 @@ public class CategoryService {
     @Transactional
     public CategoryResponse updateCategory(UUID id, CategoryRequest request) {
         Category category = findCategoryOrThrow(id);
+        String newName = request.getName().trim();
 
-        boolean nameChanged = !category.getName().equalsIgnoreCase(request.getName());
-        if (nameChanged && categoryRepository.existsByNameIgnoreCase(request.getName())) {
-            throw new DuplicateResourceException("Category already exists: " + request.getName());
+        boolean nameChanged = !category.getName().equalsIgnoreCase(newName);
+        if (nameChanged && categoryRepository.existsByNameIgnoreCase(newName)) {
+            throw new DuplicateResourceException("Category already exists: " + newName);
         }
 
-        category.setName(request.getName());
+        category.setName(newName);
         return toResponse(categoryRepository.save(category));
     }
 
@@ -79,14 +81,6 @@ public class CategoryService {
         Category category = findCategoryOrThrow(id);
         category.setStatus("ACTIVE");
         categoryRepository.save(category);
-    }
-
-    @Transactional
-    public void deleteCategory(UUID id) {
-        Category category = findCategoryOrThrow(id);
-//        log.info(id);
-        System.out.println(id);
-        categoryRepository.delete(category);
     }
 
     private Category findCategoryOrThrow(UUID id) {
