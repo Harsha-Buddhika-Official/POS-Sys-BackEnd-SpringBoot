@@ -16,16 +16,19 @@ public class CategoryController {
 
     private final CategoryService categoryService;
 
+    //create category
     @PostMapping
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.createCategory(request));
     }
 
+    //get category by id
     @GetMapping("/{id}")
     public ResponseEntity<CategoryResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(categoryService.getCategory(id));
     }
 
+    //get all categories
     @GetMapping
     public ResponseEntity<List<CategoryResponse>> getAll() {
         return ResponseEntity.ok(categoryService.getAllCategories());
@@ -37,17 +40,20 @@ public class CategoryController {
         return ResponseEntity.ok(categoryService.getActiveCategories());
     }
 
+    //update category
     @PutMapping("/{id}")
     public ResponseEntity<CategoryResponse> update(@PathVariable UUID id, @Valid @RequestBody CategoryRequest request) {
         return ResponseEntity.ok(categoryService.updateCategory(id, request));
     }
 
+    //delete category by deactivating it
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<Void> deactivate(@PathVariable UUID id) {
         categoryService.deactivateCategory(id);
         return ResponseEntity.noContent().build();
     }
 
+    //reactivate category
     @PatchMapping("/{id}/reactivate")
     public ResponseEntity<Void> reactivate(@PathVariable UUID id) {
         categoryService.reactivateCategory(id);

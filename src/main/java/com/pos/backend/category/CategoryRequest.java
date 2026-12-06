@@ -13,7 +13,6 @@ import lombok.*;
 @AllArgsConstructor
 @Builder
 public class CategoryRequest {
-
     @NotBlank(message = "Category name must not be blank")
     @Size(max = 100, message = "Category name must not exceed 100 characters")
     private String name;
