@@ -2,6 +2,7 @@ package com.pos.backend.category;
 
 import com.pos.backend.common.exception.DuplicateResourceException;
 import com.pos.backend.common.exception.ResourceNotFoundException;
+import com.pos.backend.common.util.TextUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse createCategory(CategoryRequest request) {
-        String name = request.getName().trim();
+        String name = TextUtils.capitalize(TextUtils.collapseSpaces(request.getName()));
         log.info("Creating category — name: {}", name);
 
         if (categoryRepository.existsByNameIgnoreCase(name)) {
@@ -56,7 +57,7 @@ public class CategoryService {
     @Transactional
     public CategoryResponse updateCategory(UUID id, CategoryRequest request) {
         Category category = findCategoryOrThrow(id);
-        String newName = request.getName().trim();
+        String newName = TextUtils.capitalize(TextUtils.collapseSpaces(request.getName()));
 
         boolean nameChanged = !category.getName().equalsIgnoreCase(newName);
         if (nameChanged && categoryRepository.existsByNameIgnoreCase(newName)) {
