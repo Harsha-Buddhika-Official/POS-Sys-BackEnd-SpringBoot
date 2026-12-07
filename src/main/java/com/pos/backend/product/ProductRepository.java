@@ -1,0 +1,47 @@
+package com.pos.backend.product;
+
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ProductRepository extends JpaRepository<Product, UUID> {
+
+    // ---- CREATE: duplicate SKU check (save() is built-in) ----
+    boolean existsBySku(String sku);
+
+    // ---- GET ONE: also used by update and deactivate ----
+    @EntityGraph(attributePaths = "category")
+    Optional<Product> findWithCategoryById(UUID id);
+
+    // ---- GET ALL products ----
+    @EntityGraph(attributePaths = "category")
+    List<Product> findAllByOrderByNameAsc();
+
+    @EntityGraph(attributePaths = "category")
+    List<Product> findByCategoryIdOrderByNameAsc(UUID categoryId);
+
+    // ---- GET only in-stock products (stockQuantity > 0) ----
+    @EntityGraph(attributePaths = "category")
+    List<Product> findByStockQuantityGreaterThanOrderByNameAsc(int quantity);
+
+    @EntityGraph(attributePaths = "category")
+    List<Product> findByStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(int quantity, UUID categoryId);
+
+    // POS scanner: exact barcode lookup (barcode is UNIQUE, so at most one result)
+    @EntityGraph(attributePaths = "category")
+    Optional<Product> findByBarcode(String barcode);
+
+    // Used by CategoryService: block deactivating a category that still has ACTIVE products
+    long countByCategoryIdAndStatus(UUID categoryId, String status);
+
+    @EntityGraph(attributePaths = "category")
+    List<Product> findByStatusAndStockQuantityGreaterThanOrderByNameAsc(String status, int quantity);
+
+    @EntityGraph(attributePaths = "category")
+    List<Product> findByStatusAndStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(String status, int quantity, UUID categoryId);
+}
