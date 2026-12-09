@@ -1,0 +1,32 @@
+package com.pos.backend.product.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ProductResponse {
+    private UUID id;
+    private String sku;
+    private String barcode;
+    private String name;
+    private String description;
+    private UUID categoryId;
+    private String categoryName;
+    private BigDecimal costPrice;
+    private BigDecimal sellingPrice;
+    private Integer stockQuantity;
+    private Integer minimumStock;
+    private String status;
+    private String imageUrl;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+}

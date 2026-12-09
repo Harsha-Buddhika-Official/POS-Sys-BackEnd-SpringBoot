@@ -2,9 +2,11 @@ package com.pos.backend.product;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,4 +46,13 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     @EntityGraph(attributePaths = "category")
     List<Product> findByStatusAndStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(String status, int quantity, UUID categoryId);
+
+    boolean existsByBarcode(String barcode);
+
+    boolean existsBySkuAndIdNot(String sku, UUID id);
+
+    // Atomic stock increase, done in the DB itself (safe even if a sale happens at the same moment)
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Product p SET p.stockQuantity = p.stockQuantity + :quantity, p.updatedAt = :now WHERE p.id = :id")
+    int increaseStock(@Param("id") UUID id, @Param("quantity") int quantity, @Param("now") LocalDateTime now);
 }
