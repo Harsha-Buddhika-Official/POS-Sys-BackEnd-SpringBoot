@@ -83,6 +83,7 @@ public class ProductController {
         return ResponseEntity.noContent().build();
     }
 
+    // reactivate product
     @PatchMapping("/{id}/reactivate")
     public ResponseEntity<Void> reactivate(@PathVariable UUID id) {
         productService.reactivateProduct(id);

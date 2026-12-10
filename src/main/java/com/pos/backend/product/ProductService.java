@@ -49,7 +49,7 @@ public class ProductService {
                 .category(category)
                 .costPrice(request.getCostPrice())
                 .sellingPrice(request.getSellingPrice())
-                .stockQuantity(request.getInitialStock())   // TODO: write an INITIAL stock_movement when that module exists
+                .stockQuantity(request.getInitialStock())
                 .minimumStock(request.getMinimumStock())
                 .status(ACTIVE)
                 .imageUrl(cleanOptional(request.getImageUrl()))

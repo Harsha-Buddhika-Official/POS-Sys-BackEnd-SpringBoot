@@ -19,6 +19,7 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
 
+    // Create a new category with the given name, ensuring it is unique (case-insensitive).
     @Transactional
     public CategoryResponse createCategory(CategoryRequest request) {
         String name = TextUtils.capitalize(TextUtils.collapseSpaces(request.getName()));
@@ -84,11 +85,13 @@ public class CategoryService {
         categoryRepository.save(category);
     }
 
+    // Helper method to find a category by ID or throw an exception if not found.
     private Category findCategoryOrThrow(UUID id) {
         return categoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + id));
     }
 
+    // Helper method to convert a Category entity to a CategoryResponse DTO.
     private CategoryResponse toResponse(Category category) {
         return CategoryResponse.builder()
                 .id(category.getId())
