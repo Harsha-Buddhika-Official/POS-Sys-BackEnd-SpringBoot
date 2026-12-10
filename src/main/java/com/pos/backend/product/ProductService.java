@@ -3,7 +3,6 @@ package com.pos.backend.product;
 import com.pos.backend.category.Category;
 import com.pos.backend.category.CategoryRepository;
 import com.pos.backend.common.exception.BusinessRuleException;
-import com.pos.backend.common.exception.DuplicateResourceException;
 import com.pos.backend.common.exception.ResourceNotFoundException;
 import com.pos.backend.common.util.TextUtils;
 import com.pos.backend.product.dto.ProductCreateRequest;
@@ -18,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -36,17 +34,12 @@ public class ProductService {
     private final SecureRandom random = new SecureRandom();
 
     // ---------------- CREATE ----------------
-
     @Transactional
     public ProductResponse createProduct(ProductCreateRequest request) {
-        String sku = normalizeSku(request.getSku());
         String name = normalizeName(request.getName());
-        log.info("Creating product — sku: {}", sku);
-
-        if (productRepository.existsBySku(sku)) {
-            throw new DuplicateResourceException("Product SKU already exists: " + sku);
-        }
         Category category = requireActiveCategory(request.getCategoryId());
+        String sku = generateSku(category);
+        log.info("Creating product — sku: {}", sku);
 
         Product product = Product.builder()
                 .sku(sku)
@@ -109,17 +102,12 @@ public class ProductService {
     @Transactional
     public ProductResponse updateProduct(UUID id, ProductUpdateRequest request) {
         Product product = findProductOrThrow(id);
-        String sku = normalizeSku(request.getSku());
 
-        if (productRepository.existsBySkuAndIdNot(sku, id)) {
-            throw new DuplicateResourceException("Product SKU already exists: " + sku);
-        }
         // An ACTIVE category is required only when the category actually changes
         if (!product.getCategory().getId().equals(request.getCategoryId())) {
             product.setCategory(requireActiveCategory(request.getCategoryId()));
         }
 
-        product.setSku(sku);
         product.setName(normalizeName(request.getName()));
         product.setDescription(cleanOptional(request.getDescription()));
         product.setCostPrice(request.getCostPrice());
@@ -199,8 +187,30 @@ public class ProductService {
         throw new IllegalStateException("Could not generate a unique barcode");
     }
 
-    private String normalizeSku(String raw) {
-        return raw.trim().toUpperCase(Locale.ROOT);
+    // The DB UNIQUE constraint is the final safety net if two products are created at the same instant.
+    private String generateSku(Category category) {
+        String prefix = skuPrefix(category.getName());
+        int next = productRepository.findTopBySkuStartingWithOrderBySkuDesc(prefix)
+                .map(p -> Integer.parseInt(p.getSku().substring(prefix.length())) + 1)
+                .orElse(1);
+        if (next > 999_999) {
+            throw new BusinessRuleException("SKU numbers are exhausted for prefix " + prefix);
+        }
+        return prefix + String.format("%06d", next);
+    }
+
+    // First 3 English letters of the category name, upper-case, plus "-". Falls back to "GEN-".
+    private String skuPrefix(String categoryName) {
+        StringBuilder letters = new StringBuilder();
+        for (char c : categoryName.toCharArray()) {
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+                letters.append(Character.toUpperCase(c));
+                if (letters.length() == 3) {
+                    break;
+                }
+            }
+        }
+        return (letters.length() == 0 ? "GEN" : letters.toString()) + "-";
     }
 
     private String normalizeName(String raw) {

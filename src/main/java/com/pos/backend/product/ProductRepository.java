@@ -13,9 +13,6 @@ import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
-    // ---- CREATE: duplicate SKU check (save() is built-in) ----
-    boolean existsBySku(String sku);
-
     // ---- GET ONE: also used by update and deactivate ----
     @EntityGraph(attributePaths = "category")
     Optional<Product> findWithCategoryById(UUID id);
@@ -48,11 +45,13 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     List<Product> findByStatusAndStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(String status, int quantity, UUID categoryId);
 
     boolean existsByBarcode(String barcode);
-
-    boolean existsBySkuAndIdNot(String sku, UUID id);
-
+    
     // Atomic stock increase, done in the DB itself (safe even if a sale happens at the same moment)
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Product p SET p.stockQuantity = p.stockQuantity + :quantity, p.updatedAt = :now WHERE p.id = :id")
     int increaseStock(@Param("id") UUID id, @Param("quantity") int quantity, @Param("now") LocalDateTime now);
+
+    // SKU generation: the highest existing SKU for a prefix like "LAP-"
+    // (fixed-width zero-padded numbers, so alphabetical order = numeric order)
+    Optional<Product> findTopBySkuStartingWithOrderBySkuDesc(String prefix);
 }

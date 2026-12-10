@@ -25,11 +25,6 @@ import java.util.UUID;
 @Builder
 public class ProductUpdateRequest {
 
-    @NotBlank(message = "SKU must not be blank")
-    @Size(max = 50, message = "SKU must not exceed 50 characters")
-    @Pattern(regexp = "^[A-Za-z0-9._-]+$", message = "SKU may contain only letters, digits, '.', '_' and '-'")
-    private String sku;
-
     @NotBlank(message = "Name must not be blank")
     @Size(max = 150, message = "Name must not exceed 150 characters")
     private String name;
