@@ -10,11 +10,6 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
-
     // TEMPORARY: permits every request so the API is testable while
     // real login (HttpOnly-cookie session auth — the project's earlier
     // decision) is being built. Replace before this goes anywhere near
