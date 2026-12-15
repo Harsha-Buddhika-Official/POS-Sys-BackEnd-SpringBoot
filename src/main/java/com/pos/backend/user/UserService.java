@@ -28,7 +28,7 @@ public class UserService {
 
     private static final String ACTIVE = "ACTIVE";
     private static final String INACTIVE = "INACTIVE";
-    private static final int MAX_PASSWORD_BYTES = 72;   // BCrypt cannot use more than 72 bytes
+    private static final int MAX_PASSWORD_BYTES = 72;   // Maximum length for BCrypt (longer passwords are silently truncated, so we reject them)
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;

@@ -6,7 +6,7 @@ spring:
     driver-class-name: org.postgresql.Driver
 
   jpa:
-    open-in-view: false          # moved here (it was wrongly nested under hibernate)
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     show-sql: false
@@ -23,7 +23,7 @@ server:
   port: 8080
   servlet:
     session:
-      timeout: 30m               # idle timeout
+      timeout: 1h              # idle timeout
       cookie:
         http-only: true
         secure: false            # MUST be true in production (HTTPS)

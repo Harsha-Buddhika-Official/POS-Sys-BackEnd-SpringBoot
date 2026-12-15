@@ -20,7 +20,7 @@ import java.util.Locale;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@Profile("!nosecurity")   // needs the AuthenticationManager bean, which only exists with security on
+//@Profile("!nosecurity")   // needs the AuthenticationManager bean
 public class AuthService {
 
     // One message for every failure: never reveal whether the username exists, is inactive, etc.
@@ -51,7 +51,7 @@ public class AuthService {
             throw ex;   // infrastructure problem (e.g. database down): not a wrong password, must not count as one
         } catch (AuthenticationException ex) {
             loginAttemptService.recordFailure(username);
-            log.warn("Failed login attempt for username '{}'", username);   // username matches ^[A-Za-z0-9._-]+$, safe to log
+            log.warn("Failed login attempt username or password didnt matched");   // username matches ^[A-Za-z0-9._-]+$, safe to log
             throw new AuthenticationFailedException(GENERIC_LOGIN_ERROR);
         }
 

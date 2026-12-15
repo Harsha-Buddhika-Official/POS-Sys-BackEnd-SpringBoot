@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -31,6 +32,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
+    private final CsrfTokenRepository csrfTokenRepository;
 
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextHolderStrategy securityContextHolderStrategy =
@@ -56,6 +58,9 @@ public class AuthController {
         context.setAuthentication(authentication);
         securityContextHolderStrategy.setContext(context);
         securityContextRepository.saveContext(context, request, response);
+
+        // Rotate the CSRF token: write a fresh XSRF-TOKEN cookie so the client can keep sending X-XSRF-TOKEN
+        csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(request), request, response);
 
         return ResponseEntity.ok(authService.toResponse((CustomUserDetails) authentication.getPrincipal()));
     }
