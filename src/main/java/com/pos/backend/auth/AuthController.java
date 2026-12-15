@@ -54,9 +54,13 @@ public class AuthController {
         // HTTP/session part: needs request/response, so it stays here.
         // Manual login: we must run the session strategy and save the context ourselves.
         sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
+
+        // Save the SecurityContext in the SecurityContextHolder and in the session (via SecurityContextRepository)
         SecurityContext context = securityContextHolderStrategy.createEmptyContext();
         context.setAuthentication(authentication);
         securityContextHolderStrategy.setContext(context);
+
+        // Save the SecurityContext in the session (via SecurityContextRepository)
         securityContextRepository.saveContext(context, request, response);
 
         // Rotate the CSRF token: write a fresh XSRF-TOKEN cookie so the client can keep sending X-XSRF-TOKEN

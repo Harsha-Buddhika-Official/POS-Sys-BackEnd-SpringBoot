@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -47,9 +48,13 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/csrf").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .anyRequest().authenticated())               // deny by default: login first
+                        .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/products/**").authenticated()
+                        .requestMatchers("/api/categories/**", "/api/products/**").hasRole("ADMIN")
+//                        .requestMatchers(HttpMethod.POST, "/api/users/**").permitAll()  // allow new user registration (no auth required) for now - i have to delete this later
+                        .requestMatchers("/api/shifts/**").hasAnyRole("ADMIN", "CASHIER")
+                        .anyRequest().authenticated())
                 .logout(logout -> logout
-                        .logoutUrl("/api/auth/logout")               // POST + CSRF token required
+                        .logoutUrl("/api/auth/logout")
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
@@ -59,7 +64,7 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, e)
                                 -> writeError(res, 403,
                                 (e instanceof CsrfException) ? "Invalid or missing CSRF token" : "Access denied")))
-                .requestCache(AbstractHttpConfigurer::disable)       // don't create sessions for anonymous requests
+                .requestCache(AbstractHttpConfigurer::disable)       // disable create sessions for anonymous requests
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable);
 
