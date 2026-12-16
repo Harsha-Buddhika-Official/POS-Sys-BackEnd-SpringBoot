@@ -1,4 +1,4 @@
-package com.pos.backend.category;
+package com.pos.backend.category.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

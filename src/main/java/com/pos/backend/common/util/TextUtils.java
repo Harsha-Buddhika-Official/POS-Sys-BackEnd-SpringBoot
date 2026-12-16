@@ -15,4 +15,11 @@ public class TextUtils {
         }
         return text.substring(0,1).toUpperCase(Locale.ROOT) + text.substring(1);
     }
+
+    public static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
 }

@@ -1,5 +1,7 @@
 package com.pos.backend.category;
 
+import com.pos.backend.category.dto.CategoryRequest;
+import com.pos.backend.category.dto.CategoryResponse;
 import com.pos.backend.common.exception.DuplicateResourceException;
 import com.pos.backend.common.exception.ResourceNotFoundException;
 import com.pos.backend.common.util.TextUtils;

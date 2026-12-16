@@ -1,5 +1,7 @@
 package com.pos.backend.category;
 
+import com.pos.backend.category.dto.CategoryRequest;
+import com.pos.backend.category.dto.CategoryResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
