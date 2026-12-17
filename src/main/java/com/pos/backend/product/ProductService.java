@@ -5,10 +5,9 @@ import com.pos.backend.category.CategoryRepository;
 import com.pos.backend.common.exception.BusinessRuleException;
 import com.pos.backend.common.exception.ResourceNotFoundException;
 import com.pos.backend.common.util.TextUtils;
-import com.pos.backend.product.dto.ProductCreateRequest;
-import com.pos.backend.product.dto.ProductResponse;
-import com.pos.backend.product.dto.ProductUpdateRequest;
-import com.pos.backend.product.dto.RestockRequest;
+import com.pos.backend.product.dto.*;
+import com.pos.backend.stockmovement.StockMovementReason;
+import com.pos.backend.stockmovement.StockMovementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -16,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,15 +31,16 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final StockMovementService stockMovementService;
     private final SecureRandom random = new SecureRandom();
 
     // ---------------- CREATE ----------------
     @Transactional
-    public ProductResponse createProduct(ProductCreateRequest request) {
+    public ProductResponse createProduct(ProductCreateRequest request, UUID userId) {
         String name = normalizeName(request.getName());
         Category category = requireActiveCategory(request.getCategoryId());
         String sku = generateSku(category);
-        log.info("Creating product — sku: {}", sku);
+        log.info("Creating product, sku: {}", sku);
 
         Product product = Product.builder()
                 .sku(sku)
@@ -55,17 +56,19 @@ public class ProductService {
                 .imageUrl(cleanOptional(request.getImageUrl()))
                 .build();
 
-        // saveAndFlush so createdAt/updatedAt are filled before we build the response
-        return toResponse(productRepository.saveAndFlush(product));
+        Product saved = productRepository.saveAndFlush(product);
+        if (saved.getStockQuantity() > 0) {
+            stockMovementService.record(saved, saved.getStockQuantity(),
+                    StockMovementReason.INITIAL, userId);
+        }
+        return toResponse(saved);
     }
 
     // ---------------- READ ----------------
-
     public ProductResponse getProduct(UUID id) {
         return toResponse(findProductOrThrow(id));
     }
 
-    // All products (every status, any stock); categoryId optional filter
     public List<ProductResponse> getProducts(UUID categoryId) {
         List<Product> products = (categoryId == null)
                 ? productRepository.findAllByOrderByNameAsc()
@@ -73,7 +76,6 @@ public class ProductService {
         return products.stream().map(this::toResponse).toList();
     }
 
-    // Only stock > 0 (any status); categoryId optional filter
     public List<ProductResponse> getInStockProducts(UUID categoryId) {
         List<Product> products = (categoryId == null)
                 ? productRepository.findByStockQuantityGreaterThanOrderByNameAsc(0)
@@ -81,7 +83,6 @@ public class ProductService {
         return products.stream().map(this::toResponse).toList();
     }
 
-    // Sale screen: ACTIVE and stock > 0; categoryId optional filter
     public List<ProductResponse> getSellableProducts(UUID categoryId) {
         List<Product> products = (categoryId == null)
                 ? productRepository.findByStatusAndStockQuantityGreaterThanOrderByNameAsc(ACTIVE, 0)
@@ -89,7 +90,6 @@ public class ProductService {
         return products.stream().map(this::toResponse).toList();
     }
 
-    // Scanner lookup (exact match). Status is NOT checked here; the Sale module must reject INACTIVE products.
     public ProductResponse getByBarcode(String barcode) {
         String code = barcode.trim();
         return productRepository.findByBarcode(code)
@@ -98,12 +98,10 @@ public class ProductService {
     }
 
     // ---------------- UPDATE ----------------
-
     @Transactional
     public ProductResponse updateProduct(UUID id, ProductUpdateRequest request) {
         Product product = findProductOrThrow(id);
 
-        // An ACTIVE category is required only when the category actually changes
         if (!product.getCategory().getId().equals(request.getCategoryId())) {
             product.setCategory(requireActiveCategory(request.getCategoryId()));
         }
@@ -120,7 +118,6 @@ public class ProductService {
     }
 
     // ---------------- STATUS ----------------
-
     @Transactional
     public void deactivateProduct(UUID id) {
         findProductOrThrow(id).setStatus(INACTIVE);
@@ -139,27 +136,41 @@ public class ProductService {
     }
 
     // ---------------- RESTOCK ----------------
+    @Transactional
+    public ProductResponse restockProduct(UUID id, RestockRequest request, UUID userId) {
+        return applyRestock(id, request.getQuantity(), userId);
+    }
 
     @Transactional
-    public ProductResponse restockProduct(UUID id, RestockRequest request) {
+    public List<ProductResponse> bulkRestock(BulkRestockRequest request, UUID userId) {
+        long distinct = request.items().stream()
+                .map(BulkRestockRequest.Item::productId).distinct().count();
+        if (distinct != request.items().size()) {
+            throw new BusinessRuleException("Same product appears more than once");
+        }
+        // හැම වෙලේම එකම order එකට lock කිරීමෙන් deadlock වළකිනවා
+        return request.items().stream()
+                .sorted(Comparator.comparing(BulkRestockRequest.Item::productId))
+                .map(i -> applyRestock(i.productId(), i.quantity(), userId))
+                .toList();
+    }
+
+    // ---------------- helpers ----------------
+    private ProductResponse applyRestock(UUID id, int quantity, UUID userId) {
         Product product = findProductOrThrow(id);
         if (!ACTIVE.equals(product.getStatus())) {
-            throw new BusinessRuleException("Cannot restock an inactive product. Reactivate it first.");
+            throw new BusinessRuleException("Cannot restock an inactive product: " + product.getName());
         }
-
-        int quantity = request.getQuantity();
         if ((long) product.getStockQuantity() + quantity > Integer.MAX_VALUE) {
             throw new BusinessRuleException("Resulting stock quantity is too large");
         }
 
         productRepository.increaseStock(id, quantity, LocalDateTime.now());
+        Product updated = findProductOrThrow(id);
+        stockMovementService.record(updated, quantity, StockMovementReason.RESTOCK, userId);
         log.info("Restocked product {} by {}", id, quantity);
-        // TODO: write a RESTOCK stock_movement when that module exists
-
-        return toResponse(findProductOrThrow(id));   // re-read: the DB now holds the new quantity
+        return toResponse(updated);
     }
-
-    // ---------------- helpers ----------------
 
     private Category requireActiveCategory(UUID categoryId) {
         Category category = categoryRepository.findById(categoryId)
@@ -175,8 +186,6 @@ public class ProductService {
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
     }
 
-    // 12-digit numeric code: "200" + 9 random digits; retried if it already exists
-    // (the DB UNIQUE constraint is the final safety net)
     private String generateBarcode() {
         for (int attempt = 0; attempt < BARCODE_MAX_ATTEMPTS; attempt++) {
             String candidate = "200" + String.format("%09d", random.nextInt(1_000_000_000));
@@ -187,7 +196,6 @@ public class ProductService {
         throw new IllegalStateException("Could not generate a unique barcode");
     }
 
-    // The DB UNIQUE constraint is the final safety net if two products are created at the same instant.
     private String generateSku(Category category) {
         String prefix = skuPrefix(category.getName());
         int next = productRepository.findTopBySkuStartingWithOrderBySkuDesc(prefix)
@@ -199,7 +207,6 @@ public class ProductService {
         return prefix + String.format("%06d", next);
     }
 
-    // First 3 English letters of the category name, upper-case, plus "-". Falls back to "GEN-".
     private String skuPrefix(String categoryName) {
         StringBuilder letters = new StringBuilder();
         for (char c : categoryName.toCharArray()) {
@@ -210,14 +217,13 @@ public class ProductService {
                 }
             }
         }
-        return (letters.length() == 0 ? "GEN" : letters.toString()) + "-";
+        return (letters.isEmpty() ? "GEN" : letters.toString()) + "-";
     }
 
     private String normalizeName(String raw) {
         return TextUtils.capitalize(TextUtils.collapseSpaces(raw));
     }
 
-    // blank -> null, otherwise trimmed
     private String cleanOptional(String value) {
         if (value == null || value.isBlank()) {
             return null;

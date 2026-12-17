@@ -18,44 +18,44 @@ public class CategoryController {
 
     private final CategoryService categoryService;
 
-    //create category
+    //create category  //test done
     @PostMapping
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.createCategory(request));
     }
 
-    //get category by id
+    //get category by id //test done
     @GetMapping("/{id}")
     public ResponseEntity<CategoryResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(categoryService.getCategory(id));
     }
 
-    //get all categories
+    //get all categories //test done
     @GetMapping
     public ResponseEntity<List<CategoryResponse>> getAll() {
         return ResponseEntity.ok(categoryService.getAllCategories());
     }
 
-    // Used by the Product form's category dropdown
+    // Used by the Product form's category dropdown //test done
     @GetMapping("/active")
     public ResponseEntity<List<CategoryResponse>> getActive() {
         return ResponseEntity.ok(categoryService.getActiveCategories());
     }
 
-    //update category
+    //update category //test done
     @PutMapping("/{id}")
     public ResponseEntity<CategoryResponse> update(@PathVariable UUID id, @Valid @RequestBody CategoryRequest request) {
         return ResponseEntity.ok(categoryService.updateCategory(id, request));
     }
 
-    //delete category by deactivating it
+    //delete category by deactivating it //test done
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<Void> deactivate(@PathVariable UUID id) {
         categoryService.deactivateCategory(id);
         return ResponseEntity.noContent().build();
     }
 
-    //reactivate category
+    //reactivate category //test done
     @PatchMapping("/{id}/reactivate")
     public ResponseEntity<Void> reactivate(@PathVariable UUID id) {
         categoryService.reactivateCategory(id);
