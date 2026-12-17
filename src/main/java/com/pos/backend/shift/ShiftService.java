@@ -72,7 +72,13 @@ public class ShiftService {
             throw new BusinessRuleException("Shift is already closed");
         }
 
-        shift.setClosingCash(cashAmount(request.getClosingCash(), "Closing cash"));
+//        shift.setClosingCash(cashAmount(request.getClosingCash(), "Closing cash"));
+        if (shift.getOpeningCash() != null) {
+            if (request.getClosingCash() == null) {
+                throw new BusinessRuleException("Closing cash is required for this shift");
+            }
+            shift.setClosingCash(request.getClosingCash());
+        }
         shift.setStatus(CLOSED);
         shift.setClosedAt(LocalDateTime.now());
         // TODO (Payments module): expectedCash = openingCash + CASH payments of this shift

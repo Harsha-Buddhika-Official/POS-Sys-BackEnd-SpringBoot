@@ -21,6 +21,7 @@ public class ProductController {
 
     private final ProductService productService;
 
+    // Create a new Product  //test done
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductResponse> createProduct(
@@ -32,31 +33,37 @@ public class ProductController {
         return ResponseEntity.created(location).body(response);
     }
 
+    // Get all products, optionally filtered by categoryId  //test done
     @GetMapping
     public List<ProductResponse> getProducts(@RequestParam(required = false) UUID categoryId) {
         return productService.getProducts(categoryId);
     }
 
+    // Get all products that are in stock, optionally filtered by categoryId  //test done
     @GetMapping("/in-stock")
     public List<ProductResponse> getInStock(@RequestParam(required = false) UUID categoryId) {
         return productService.getInStockProducts(categoryId);
     }
 
+    // Get all products that are sellable (in stock and active), optionally filtered by categoryId  //test done
     @GetMapping("/sellable")
     public List<ProductResponse> getSellable(@RequestParam(required = false) UUID categoryId) {
         return productService.getSellableProducts(categoryId);
     }
 
+    // Get product by barcode  //test done
     @GetMapping("/barcode/{barcode}")
     public ProductResponse getByBarcode(@PathVariable String barcode) {
         return productService.getByBarcode(barcode);
     }
 
+    // Get product by SKU  //test done
     @GetMapping("/{id}")
     public ProductResponse getProduct(@PathVariable UUID id) {
         return productService.getProduct(id);
     }
 
+    // Update product details (except stock and status) //test done
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ProductResponse updateProduct(@PathVariable UUID id,
@@ -64,6 +71,7 @@ public class ProductController {
         return productService.updateProduct(id, request);
     }
 
+    // Restock a product by adding to its stock quantity  //test done
     @PatchMapping("/{id}/restock")
     @PreAuthorize("hasRole('ADMIN')")
     public ProductResponse restockProduct(@PathVariable UUID id,
@@ -72,6 +80,7 @@ public class ProductController {
         return productService.restockProduct(id, request, principal.getId());
     }
 
+    // Bulk restock multiple products  //not tested yet
     @PostMapping("/restock")
     @PreAuthorize("hasRole('ADMIN')")
     public List<ProductResponse> bulkRestock(@Valid @RequestBody BulkRestockRequest request,
@@ -79,6 +88,7 @@ public class ProductController {
         return productService.bulkRestock(request, principal.getId());
     }
 
+    // Deactivate a product (mark as inactive)  //test done
     @PatchMapping("/{id}/deactivate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deactivate(@PathVariable UUID id) {
@@ -86,6 +96,7 @@ public class ProductController {
         return ResponseEntity.noContent().build();
     }
 
+    // Reactivate a product (mark as active)  //test done
     @PatchMapping("/{id}/reactivate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> reactivate(@PathVariable UUID id) {

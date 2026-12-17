@@ -30,7 +30,7 @@ public class CustomerController {
 
     private final CustomerService customerService;
 
-    // create a customer (a cashier can add one during checkout)
+    // create a customer (a cashier can add one during checkout) //test done
     @PostMapping
     public ResponseEntity<CustomerResponse> create(@Valid @RequestBody CustomerRequest request) {
         CustomerResponse created = customerService.createCustomer(request);
@@ -41,8 +41,8 @@ public class CustomerController {
         return ResponseEntity.created(location).body(created);
     }
 
-    // GET /api/customers            -> every customer (any status)
-    // GET /api/customers?search=kam -> ACTIVE customers whose name or phone contains "kam"
+    // GET /api/customers            -> every customer (any status) //test done
+    // GET /api/customers?search=kam -> ACTIVE customers whose name or phone contains "kam" //test done
     @GetMapping
     public ResponseEntity<List<CustomerResponse>> getAll(@RequestParam(required = false) String search) {
         if (search != null && !search.isBlank()) {
@@ -51,16 +51,19 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.getAllCustomers());
     }
 
+    //only ACTIVE customers //test done
     @GetMapping("/active")
     public ResponseEntity<List<CustomerResponse>> getActive() {
         return ResponseEntity.ok(customerService.getActiveCustomers());
     }
 
+    //only INACTIVE customers //test done
     @GetMapping("/{id}")
     public ResponseEntity<CustomerResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(customerService.getCustomer(id));
     }
 
+    //only INACTIVE customers //test done
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<CustomerResponse> update(@PathVariable UUID id,
@@ -68,6 +71,7 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.updateCustomer(id, request));
     }
 
+    //Inactive the customers //test done
     @PatchMapping("/{id}/deactivate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deactivate(@PathVariable UUID id) {
@@ -75,6 +79,7 @@ public class CustomerController {
         return ResponseEntity.noContent().build();
     }
 
+    //Reactivate the customers //test done
     @PatchMapping("/{id}/reactivate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> reactivate(@PathVariable UUID id) {
