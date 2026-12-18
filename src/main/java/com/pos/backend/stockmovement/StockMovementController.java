@@ -15,11 +15,13 @@ public class StockMovementController {
 
     private final StockMovementService stockMovementService;
 
+    // GET /api/stock-movements?productId={productId}&page={page}&size={size} //test done
+    // GET /api/stock-movements?page={page}&size={size} //test done
     @GetMapping
-    public PagedModel<StockMovementResponse> getByProduct(
-            @RequestParam UUID productId,
+    public PagedModel<StockMovementResponse> getMovements(
+            @RequestParam(required = false) UUID productId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return new PagedModel<>(stockMovementService.getByProduct(productId, page, size));
+        return new PagedModel<>(stockMovementService.getMovements(productId, page, size));
     }
 }

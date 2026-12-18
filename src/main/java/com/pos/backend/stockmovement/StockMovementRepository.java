@@ -13,4 +13,7 @@ public interface StockMovementRepository extends Repository<StockMovement, UUID>
 
     @EntityGraph(attributePaths = {"product", "createdBy"})
     Page<StockMovement> findByProductId(UUID productId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"product", "createdBy"})
+    Page<StockMovement> findAllBy(Pageable pageable);
 }

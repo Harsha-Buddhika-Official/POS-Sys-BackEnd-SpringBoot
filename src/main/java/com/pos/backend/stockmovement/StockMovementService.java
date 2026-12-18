@@ -46,4 +46,19 @@ public class StockMovementService {
         return stockMovementRepository.findByProductId(productId, pageable)
                 .map(StockMovementResponse::from);
     }
+
+    public Page<StockMovementResponse> getMovements(UUID productId, int page, int size) {
+        var pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100),
+                Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        if (productId == null) {
+            return stockMovementRepository.findAllBy(pageable)
+                    .map(StockMovementResponse::from);
+        }
+        if (!productRepository.existsById(productId)) {
+            throw new ResourceNotFoundException("Product not found");
+        }
+        return stockMovementRepository.findByProductId(productId, pageable)
+                .map(StockMovementResponse::from);
+    }
 }
