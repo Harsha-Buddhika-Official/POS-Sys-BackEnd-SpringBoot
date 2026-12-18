@@ -15,4 +15,4 @@ ALTER TABLE sale_items
 CREATE TABLE invoice_counters (
                                   counter_date DATE    PRIMARY KEY,
                                   last_number  INTEGER NOT NULL CHECK (last_number >= 0)
-);\
+);
