@@ -1,5 +1,6 @@
 package com.pos.backend.user;
 
+import com.pos.backend.auth.UserSessionService;
 import com.pos.backend.common.exception.BusinessRuleException;
 import com.pos.backend.common.exception.DuplicateResourceException;
 import com.pos.backend.common.exception.ResourceNotFoundException;
@@ -32,6 +33,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final UserSessionService userSessionService;
 
     // ---------------- CREATE ----------------
 
@@ -96,7 +98,7 @@ public class UserService {
 
         user.setStatus(INACTIVE);
         log.info("Deactivated user {}", id);
-        // TODO (Auth module): end this user's active sessions
+        userSessionService.expireAllSessions(id);
     }
 
     @Transactional
@@ -133,7 +135,7 @@ public class UserService {
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         log.info("Password reset for user {}", id);
-        // TODO (Auth module): end this user's active sessions
+        userSessionService.expireAllSessions(id);
     }
 
     // ---------------- helpers ----------------

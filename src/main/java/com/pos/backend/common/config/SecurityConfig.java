@@ -25,6 +25,10 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.ConcurrentSessionControlAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.RegisterSessionAuthenticationStrategy;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -38,7 +42,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   CsrfTokenRepository csrfTokenRepository) throws Exception {
+                                                   CsrfTokenRepository csrfTokenRepository,
+                                                   SessionRegistry sessionRegistry) throws Exception {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> {
@@ -64,6 +69,12 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, e)
                                 -> writeError(res, 403,
                                 (e instanceof CsrfException) ? "Invalid or missing CSRF token" : "Access denied")))
+                .sessionManagement(session -> session
+                        .sessionConcurrency(concurrency -> concurrency
+                                .maximumSessions(1)
+                                .sessionRegistry(sessionRegistry)
+                                .expiredSessionStrategy(event -> writeError(event.getResponse(), 401,
+                                        "Session ended: this account logged in on another device"))))
                 .requestCache(AbstractHttpConfigurer::disable)       // disable create sessions for anonymous requests
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable);
@@ -77,10 +88,21 @@ public class SecurityConfig {
         return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 
-    // Used by the login endpoint: new session id (session fixation protection)
+    // Used by the login endpoint. Order matters:
+    // 1) enforce the limit (option A: the OLDEST session is expired, the new login is allowed)
+    // 2) new session id (session fixation protection)
+    // 3) register the new session in the registry
     @Bean
-    public SessionAuthenticationStrategy sessionAuthenticationStrategy() {
-        return new ChangeSessionIdAuthenticationStrategy();
+    public SessionAuthenticationStrategy sessionAuthenticationStrategy(SessionRegistry sessionRegistry) {
+        ConcurrentSessionControlAuthenticationStrategy concurrency =
+                new ConcurrentSessionControlAuthenticationStrategy(sessionRegistry);
+        concurrency.setMaximumSessions(1);
+        concurrency.setExceptionIfMaximumExceeded(false);   // false = A (true would be B: reject the new login)
+
+        return new CompositeSessionAuthenticationStrategy(List.of(
+                concurrency,
+                new ChangeSessionIdAuthenticationStrategy(),
+                new RegisterSessionAuthenticationStrategy(sessionRegistry)));
     }
 
     @Bean

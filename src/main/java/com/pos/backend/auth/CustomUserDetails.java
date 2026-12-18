@@ -65,4 +65,15 @@ public class CustomUserDetails implements UserDetails, CredentialsContainer {
     public void eraseCredentials() {
         this.passwordHash = null;
     }
+
+    // The session registry identifies "the same user" with these (by id only)
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof CustomUserDetails other && id.equals(other.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
+    }
 }

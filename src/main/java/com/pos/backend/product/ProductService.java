@@ -155,6 +155,30 @@ public class ProductService {
                 .toList();
     }
 
+    @Transactional
+    public ProductResponse adjustStock(UUID id, StockAdjustmentRequest request, UUID userId) {
+        int delta = request.getQuantityChange();
+        if (delta == 0) {
+            throw new BusinessRuleException("Quantity change cannot be zero");
+        }
+
+        Product product = findProductOrThrow(id);
+        if (delta > 0 && (long) product.getStockQuantity() + delta > Integer.MAX_VALUE) {
+            throw new BusinessRuleException("Resulting stock quantity is too large");
+        }
+
+        int updated = productRepository.adjustStock(id, delta, LocalDateTime.now());
+        if (updated == 0) {
+            throw new BusinessRuleException("Adjustment would make stock negative");
+        }
+
+        Product fresh = findProductOrThrow(id);
+        String note = TextUtils.collapseSpaces(request.getNote().trim());
+        stockMovementService.record(fresh, delta, StockMovementReason.ADJUSTMENT, userId, note);
+        log.info("Adjusted stock of product {} by {}", id, delta);
+        return toResponse(fresh);
+    }
+
     // ---------------- helpers ----------------
     private ProductResponse applyRestock(UUID id, int quantity, UUID userId) {
         Product product = findProductOrThrow(id);

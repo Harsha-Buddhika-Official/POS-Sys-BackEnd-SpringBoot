@@ -26,6 +26,12 @@ public class StockMovementService {
     // MANDATORY: caller ගේ transaction එකක් ඇතුළේ විතරයි run වෙන්නේ
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(Product product, int changeQty, StockMovementReason reason, UUID userId) {
+        record(product, changeQty, reason, userId, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void record(Product product, int changeQty, StockMovementReason reason,
+                       UUID userId, String note) {
         if (reason == StockMovementReason.SALE || reason == StockMovementReason.RETURN) {
             throw new IllegalArgumentException("SALE/RETURN need a reference id");
         }
@@ -33,6 +39,7 @@ public class StockMovementService {
                 .product(product)
                 .changeQty(changeQty)
                 .reason(reason)
+                .note(note)
                 .createdBy(userRepository.getReferenceById(userId))
                 .build());
     }

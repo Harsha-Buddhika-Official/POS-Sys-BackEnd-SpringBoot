@@ -54,4 +54,12 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     // SKU generation: the highest existing SKU for a prefix like "LAP-"
     // (fixed-width zero-padded numbers, so alphabetical order = numeric order)
     Optional<Product> findTopBySkuStartingWithOrderBySkuDesc(String prefix);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        UPDATE Product p
+        SET p.stockQuantity = p.stockQuantity + :delta, p.updatedAt = :now
+        WHERE p.id = :id AND p.stockQuantity + :delta >= 0
+        """)
+    int adjustStock(@Param("id") UUID id, @Param("delta") int delta, @Param("now") LocalDateTime now);
 }

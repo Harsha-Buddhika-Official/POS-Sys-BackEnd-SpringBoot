@@ -88,6 +88,14 @@ public class ProductController {
         return productService.bulkRestock(request, principal.getId());
     }
 
+    @PatchMapping("/{id}/adjust-stock")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ProductResponse adjustStock(@PathVariable UUID id,
+                                       @Valid @RequestBody StockAdjustmentRequest request,
+                                       @AuthenticationPrincipal CustomUserDetails principal) {
+        return productService.adjustStock(id, request, principal.getId());
+    }
+
     // Deactivate a product (mark as inactive)  //test done
     @PatchMapping("/{id}/deactivate")
     @PreAuthorize("hasRole('ADMIN')")

@@ -33,7 +33,7 @@ public class UserController {
 
     private final UserService userService;
 
-    // create a cashier (or another admin)
+    // create a cashier (or another admin) //test done
     @PostMapping
     public ResponseEntity<UserResponse> create(@Valid @RequestBody UserCreateRequest request) {
         UserResponse created = userService.createUser(request);
@@ -44,23 +44,26 @@ public class UserController {
         return ResponseEntity.created(location).body(created);
     }
 
+    // get all users (admins only) //test done
     @GetMapping
     public ResponseEntity<List<UserResponse>> getAll() {
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
+    // get a user by ID (admins only) //test done
     @GetMapping("/{id}")
     public ResponseEntity<UserResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(userService.getUser(id));
     }
 
-    // change full name / role (username, password and status have their own rules)
+    // change full name / role (username, password and status have their own rules) //test done
     @PutMapping("/{id}")
     public ResponseEntity<UserResponse> update(@PathVariable UUID id,
                                                @Valid @RequestBody UserUpdateRequest request) {
         return ResponseEntity.ok(userService.updateUser(id, request));
     }
 
+    // deactivate a user (admins only; cannot deactivate self) //test done
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<Void> deactivate(@PathVariable UUID id,
                                            @AuthenticationPrincipal CustomUserDetails currentUser) {
@@ -68,13 +71,14 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    // reactivate a user (admins only) //test done
     @PatchMapping("/{id}/reactivate")
     public ResponseEntity<Void> reactivate(@PathVariable UUID id) {
         userService.reactivateUser(id);
         return ResponseEntity.noContent().build();
     }
 
-    // admin sets a new password for someone else (e.g. a cashier forgot theirs)
+    // admin sets a new password for someone else (e.g. a cashier forgot theirs) //test done
     @PatchMapping("/{id}/reset-password")
     public ResponseEntity<Void> resetPassword(@PathVariable UUID id,
                                               @Valid @RequestBody ResetPasswordRequest request) {
@@ -82,7 +86,7 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
-    // ANY logged-in user (cashier too) changes their own password; overrides the class-level ADMIN rule
+    // ANY logged-in user (cashier too) changes their own password; overrides the class-level ADMIN rule //test done
     @PatchMapping("/me/password")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> changeOwnPassword(@AuthenticationPrincipal CustomUserDetails currentUser,
