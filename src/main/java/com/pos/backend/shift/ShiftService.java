@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.pos.backend.payment.PaymentMethod;
+import com.pos.backend.payment.PaymentRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -36,6 +38,8 @@ public class ShiftService {
     private final ShiftRepository shiftRepository;
     private final UserRepository userRepository;
     private final StoreSettingsService storeSettingsService;
+    private final PaymentRepository paymentRepository;
+
 
     // ---------------- OPEN ----------------
 
@@ -64,25 +68,50 @@ public class ShiftService {
 
     // ---------------- CLOSE ----------------
 
-    // The shift's owner closes it; an ADMIN may force-close anyone's (forgotten) shift
+//    // The shift's owner closes it; an ADMIN may force-close anyone's (forgotten) shift
+//    @Transactional
+//    public ShiftResponse closeShift(UUID shiftId, UUID actingUserId, Role actingRole, CloseShiftRequest request) {
+//        Shift shift = findAccessibleShift(shiftId, actingUserId, actingRole);
+//        if (!OPEN.equals(shift.getStatus())) {
+//            throw new BusinessRuleException("Shift is already closed");
+//        }
+//
+////        shift.setClosingCash(cashAmount(request.getClosingCash(), "Closing cash"));
+//        if (shift.getOpeningCash() != null) {
+//            if (request.getClosingCash() == null) {
+//                throw new BusinessRuleException("Closing cash is required for this shift");
+//            }
+//            shift.setClosingCash(request.getClosingCash());
+//        }
+//        shift.setStatus(CLOSED);
+//        shift.setClosedAt(LocalDateTime.now());
+//        // TODO (Payments module): expectedCash = openingCash + CASH payments of this shift
+//
+//        if (shift.getUser().getId().equals(actingUserId)) {
+//            log.info("Shift {} closed by user {}", shiftId, actingUserId);
+//        } else {
+//            log.info("Shift {} force-closed by admin {}", shiftId, actingUserId);
+//        }
+//        return toResponse(shift);   // dirty checking saves the changes on commit
+//    }
+
     @Transactional
     public ShiftResponse closeShift(UUID shiftId, UUID actingUserId, Role actingRole, CloseShiftRequest request) {
         Shift shift = findAccessibleShift(shiftId, actingUserId, actingRole);
         if (!OPEN.equals(shift.getStatus())) {
             throw new BusinessRuleException("Shift is already closed");
         }
-
-//        shift.setClosingCash(cashAmount(request.getClosingCash(), "Closing cash"));
+        // Cash counting depends on how THIS shift was opened, not on today's drawer setting
         if (shift.getOpeningCash() != null) {
             if (request.getClosingCash() == null) {
                 throw new BusinessRuleException("Closing cash is required for this shift");
             }
+            BigDecimal cashSales = paymentRepository.sumByShiftAndMethod(shiftId, PaymentMethod.CASH);
             shift.setClosingCash(request.getClosingCash());
+            shift.setExpectedCash(shift.getOpeningCash().add(cashSales));
         }
         shift.setStatus(CLOSED);
         shift.setClosedAt(LocalDateTime.now());
-        // TODO (Payments module): expectedCash = openingCash + CASH payments of this shift
-
         if (shift.getUser().getId().equals(actingUserId)) {
             log.info("Shift {} closed by user {}", shiftId, actingUserId);
         } else {
@@ -152,6 +181,9 @@ public class ShiftService {
                 .status(s.getStatus())
                 .openedAt(s.getOpenedAt())
                 .closedAt(s.getClosedAt())
+                .cashDifference(s.getClosingCash() != null && s.getExpectedCash() != null
+                        ? s.getClosingCash().subtract(s.getExpectedCash())
+                        : null)
                 .build();
     }
 }

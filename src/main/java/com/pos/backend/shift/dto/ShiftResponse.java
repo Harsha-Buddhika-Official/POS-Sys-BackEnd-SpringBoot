@@ -24,4 +24,5 @@ public class ShiftResponse {
     private String status;
     private LocalDateTime openedAt;
     private LocalDateTime closedAt;
+    private BigDecimal cashDifference;   // closingCash - expectedCash (negative = cash is short)
 }

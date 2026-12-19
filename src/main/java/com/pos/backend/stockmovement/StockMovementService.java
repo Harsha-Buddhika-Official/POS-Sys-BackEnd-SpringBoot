@@ -68,4 +68,15 @@ public class StockMovementService {
         return stockMovementRepository.findByProductId(productId, pageable)
                 .map(StockMovementResponse::from);
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordSale(Product product, int quantitySold, UUID saleId, UUID userId) {
+        stockMovementRepository.save(StockMovement.builder()
+                .product(product)
+                .changeQty(-quantitySold)          // stock අඩු වෙන නිසා සෘණ
+                .reason(StockMovementReason.SALE)
+                .saleId(saleId)
+                .createdBy(userRepository.getReferenceById(userId))
+                .build());
+    }
 }

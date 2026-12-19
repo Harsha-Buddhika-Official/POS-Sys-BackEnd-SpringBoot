@@ -62,4 +62,15 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
         WHERE p.id = :id AND p.stockQuantity + :delta >= 0
         """)
     int adjustStock(@Param("id") UUID id, @Param("delta") int delta, @Param("now") LocalDateTime now);
+
+    // Sale: takes stock only if enough is left. ONE statement, so two cashiers can never oversell.
+    // 0 rows updated = not enough stock.
+    // No clearAutomatically here: the sale being built must stay attached to the session.
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE Product p
+        SET p.stockQuantity = p.stockQuantity - :qty, p.updatedAt = :now
+        WHERE p.id = :id AND p.stockQuantity >= :qty
+        """)
+    int decreaseStock(@Param("id") UUID id, @Param("qty") int qty, @Param("now") LocalDateTime now);
 }
