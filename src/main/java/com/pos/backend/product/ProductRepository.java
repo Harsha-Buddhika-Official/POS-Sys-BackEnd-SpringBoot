@@ -73,4 +73,14 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
         WHERE p.id = :id AND p.stockQuantity >= :qty
         """)
     int decreaseStock(@Param("id") UUID id, @Param("qty") int qty, @Param("now") LocalDateTime now);
+
+    // Return: puts units back on the shelf. Like decreaseStock, NO clearAutomatically:
+    // the exchange sale is built in the same transaction and must keep its loaded entities.
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE Product p
+        SET p.stockQuantity = p.stockQuantity + :qty, p.updatedAt = :now
+        WHERE p.id = :id
+        """)
+    int restoreStock(@Param("id") UUID id, @Param("qty") int qty, @Param("now") LocalDateTime now);
 }

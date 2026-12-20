@@ -55,6 +55,17 @@ public class SaleService {
     // (no sale, no stock change, no movement, no payment, no invoice number used).
     @Transactional
     public SaleResponse createSale(UUID userId, CreateSaleRequest request) {
+        return checkout(userId, request.customerId(), request.items(), request.payments(), ZERO);
+    }
+
+    // Used by a normal checkout AND by an exchange.
+    // credit = value already covered by the returned items (ZERO for a normal sale).
+    // The customer pays only (total - credit); the payments must add up to exactly that.
+    @Transactional
+    public SaleResponse checkout(UUID userId, UUID customerId,
+                                 List<CreateSaleRequest.Item> itemRequests,
+                                 List<CreateSaleRequest.Payment> paymentRequests,
+                                 BigDecimal credit) {
 
         // 1. Rules that need no writing: validate everything first
         Shift shift = shiftRepository.findByUserIdAndStatus(userId, OPEN)
@@ -64,8 +75,8 @@ public class SaleService {
             throw new BusinessRuleException("Inactive users cannot make sales");
         }
 
-        Customer customer = resolveCustomer(request.customerId());
-        List<SaleItem> items = buildItems(request.items());
+        Customer customer = resolveCustomer(customerId);
+        List<SaleItem> items = buildItems(itemRequests);
 
         BigDecimal subtotal = sum(items, SaleItem::getSubtotal);
         BigDecimal discount = sum(items, SaleItem::getDiscount);
@@ -73,8 +84,13 @@ public class SaleService {
         if (total.signum() <= 0) {
             throw new BusinessRuleException("Sale total must be greater than zero");
         }
+        if (total.compareTo(credit) < 0) {
+            throw new BusinessRuleException(
+                    "The new items must be worth at least as much as the returned items (Rs. " + credit + ")");
+        }
 
-        PaymentPlan plan = planPayments(total, request.payments());
+        PaymentPlan plan = planPayments(total.subtract(credit),
+                paymentRequests == null ? List.of() : paymentRequests);
 
         // 2. Writing starts here
         LocalDate today = LocalDate.now();
@@ -93,9 +109,9 @@ public class SaleService {
                 .status("COMPLETED")
                 .build();
         items.forEach(sale::addItem);
-        Sale saved = saleRepository.saveAndFlush(sale);   // flush: id and createdAt are filled
+        Sale saved = saleRepository.saveAndFlush(sale);
 
-        // 3. Take the stock. Same order every time (by product id) so two sales can't deadlock.
+        // 3. Take the stock (same order every time so two sales can't deadlock)
         LocalDateTime now = LocalDateTime.now();
         items.stream()
                 .sorted(Comparator.comparing((SaleItem i) -> i.getProduct().getId()))
@@ -112,7 +128,7 @@ public class SaleService {
             paymentRepository.save(p);
         });
 
-        log.info("Sale {} completed by user {}, total {}", invoiceNo, userId, total);
+        log.info("Sale {} completed by user {}, total {}, credit {}", invoiceNo, userId, total, credit);
         return toResponse(saved, plan.payments(), plan.change());
     }
 
@@ -191,7 +207,7 @@ public class SaleService {
 
     // CARD/OTHER: the amount is exactly what was charged.
     // CASH: the amount is what the customer handed over; we keep (total - non-cash) and give the rest back.
-    private PaymentPlan planPayments(BigDecimal total, List<CreateSaleRequest.Payment> requested) {
+    private PaymentPlan planPayments(BigDecimal amountDue, List<CreateSaleRequest.Payment> requested) {
         Set<PaymentMethod> seen = EnumSet.noneOf(PaymentMethod.class);
         List<Payment> payments = new ArrayList<>();
         BigDecimal nonCash = ZERO;
@@ -208,19 +224,19 @@ public class SaleService {
                 payments.add(newPayment(p.method(), p.amount(), p.referenceNo()));
             }
         }
-        if (nonCash.compareTo(total) > 0) {
-            throw new BusinessRuleException("Card/other payments are more than the total");
+        if (nonCash.compareTo(amountDue) > 0) {
+            throw new BusinessRuleException("Card/other payments are more than the amount due");
         }
 
-        BigDecimal cashDue = total.subtract(nonCash);
+        BigDecimal cashDue = amountDue.subtract(nonCash);
         BigDecimal change = ZERO;
         if (cashDue.signum() == 0) {
             if (cashHanded != null) {
-                throw new BusinessRuleException("Cash is not needed: other payments already cover the total");
+                throw new BusinessRuleException("Cash is not needed: other payments already cover the amount due");
             }
         } else {
             if (cashHanded == null || cashHanded.compareTo(cashDue) < 0) {
-                throw new BusinessRuleException("Payments are less than the total");
+                throw new BusinessRuleException("Payments are less than the amount due");
             }
             change = cashHanded.subtract(cashDue);
             payments.add(0, newPayment(PaymentMethod.CASH, cashDue, null));   // net cash kept

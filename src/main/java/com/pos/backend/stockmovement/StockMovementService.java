@@ -79,4 +79,15 @@ public class StockMovementService {
                 .createdBy(userRepository.getReferenceById(userId))
                 .build());
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordReturn(Product product, int quantityReturned, UUID returnId, UUID userId) {
+        stockMovementRepository.save(StockMovement.builder()
+                .product(product)
+                .changeQty(quantityReturned)       // stock වැඩි වෙන නිසා ධන
+                .reason(StockMovementReason.RETURN)
+                .returnId(returnId)
+                .createdBy(userRepository.getReferenceById(userId))
+                .build());
+    }
 }

@@ -43,4 +43,9 @@ public interface SaleRepository extends Repository<Sale, UUID> {
             RETURNING last_number
             """, nativeQuery = true)
     int nextInvoiceNumber(@Param("day") LocalDate day);
+
+    @EntityGraph(attributePaths = {"user", "customer", "items"})
+    Optional<Sale> findWithDetailsByInvoiceNo(String invoiceNo);
+
+    Optional<Sale> findById(UUID id);
 }
