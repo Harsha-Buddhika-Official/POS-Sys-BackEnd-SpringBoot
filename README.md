@@ -22,8 +22,9 @@ REST API for a retail Point of Sale system. Currency: LKR (Rs.).
 - [x] Cashier shifts with optional cash drawer counting and expected cash check
 - [x] Sales: atomic checkout, per-item discounts, split payments (cash / card / other), change calculation, daily invoice numbers
 - [x] Receipts: original and reprint, with print audit
-- [ ] Returns (exchange only, 7-day window): in progress
-- [ ] Reports
+- [x] Returns / exchanges (exchange only, 7-day window, defective items are not restocked)
+- [x] Reports: sales summary, top products, low stock, daily sales, profit (admin only)
+- [x] First-admin seeder from environment variables
 - [ ] Sale void/cancel
 - [ ] Hide expected cash from cashiers at shift close (blind close)
 - [ ] Automated tests

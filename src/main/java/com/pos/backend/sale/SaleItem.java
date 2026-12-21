@@ -52,4 +52,7 @@ public class SaleItem {
 
     @Column(name = "line_total", nullable = false, precision = 19, scale = 2, updatable = false)
     private BigDecimal lineTotal;   // subtotal - discount
+
+    @Column(name = "unit_cost", nullable = false, precision = 19, scale = 2, updatable = false)
+    private BigDecimal unitCost;   // cost price frozen at sale time (for profit reports)
 }

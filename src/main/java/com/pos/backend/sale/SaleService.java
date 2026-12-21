@@ -190,11 +190,12 @@ public class SaleService {
 
             items.add(SaleItem.builder()
                     .product(product)
-                    .productName(product.getName())     // snapshots
+                    .productName(product.getName())
                     .productSku(product.getSku())
                     .quantity(r.quantity())
                     .returnedQuantity(0)
                     .unitPrice(product.getSellingPrice())
+                    .unitCost(product.getCostPrice())
                     .subtotal(gross)
                     .discount(discount)
                     .lineTotal(gross.subtract(discount))
