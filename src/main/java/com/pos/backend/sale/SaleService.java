@@ -89,7 +89,10 @@ public class SaleService {
                     "The new items must be worth at least as much as the returned items (Rs. " + credit + ")");
         }
 
-        PaymentPlan plan = planPayments(total.subtract(credit),
+//        PaymentPlan plan = planPayments(total.subtract(credit),
+//                paymentRequests == null ? List.of() : paymentRequests);
+
+        PaymentPlanner.Plan plan = PaymentPlanner.plan(total.subtract(credit),
                 paymentRequests == null ? List.of() : paymentRequests);
 
         // 2. Writing starts here
@@ -204,51 +207,51 @@ public class SaleService {
         return items;
     }
 
-    private record PaymentPlan(List<Payment> payments, BigDecimal change) {}
+//    private record PaymentPlan(List<Payment> payments, BigDecimal change) {}
 
     // CARD/OTHER: the amount is exactly what was charged.
     // CASH: the amount is what the customer handed over; we keep (total - non-cash) and give the rest back.
-    private PaymentPlan planPayments(BigDecimal amountDue, List<CreateSaleRequest.Payment> requested) {
-        Set<PaymentMethod> seen = EnumSet.noneOf(PaymentMethod.class);
-        List<Payment> payments = new ArrayList<>();
-        BigDecimal nonCash = ZERO;
-        BigDecimal cashHanded = null;
+//    private PaymentPlan planPayments(BigDecimal amountDue, List<CreateSaleRequest.Payment> requested) {
+//        Set<PaymentMethod> seen = EnumSet.noneOf(PaymentMethod.class);
+//        List<Payment> payments = new ArrayList<>();
+//        BigDecimal nonCash = ZERO;
+//        BigDecimal cashHanded = null;
+//
+//        for (CreateSaleRequest.Payment p : requested) {
+//            if (!seen.add(p.method())) {
+//                throw new BusinessRuleException("Payment method used twice: " + p.method());
+//            }
+//            if (p.method() == PaymentMethod.CASH) {
+//                cashHanded = p.amount();
+//            } else {
+//                nonCash = nonCash.add(p.amount());
+//                payments.add(newPayment(p.method(), p.amount(), p.referenceNo()));
+//            }
+//        }
+//        if (nonCash.compareTo(amountDue) > 0) {
+//            throw new BusinessRuleException("Card/other payments are more than the amount due");
+//        }
+//
+//        BigDecimal cashDue = amountDue.subtract(nonCash);
+//        BigDecimal change = ZERO;
+//        if (cashDue.signum() == 0) {
+//            if (cashHanded != null) {
+//                throw new BusinessRuleException("Cash is not needed: other payments already cover the amount due");
+//            }
+//        } else {
+//            if (cashHanded == null || cashHanded.compareTo(cashDue) < 0) {
+//                throw new BusinessRuleException("Payments are less than the amount due");
+//            }
+//            change = cashHanded.subtract(cashDue);
+//            payments.add(0, newPayment(PaymentMethod.CASH, cashDue, null));   // net cash kept
+//        }
+//        return new PaymentPlan(payments, change);
+//    }
 
-        for (CreateSaleRequest.Payment p : requested) {
-            if (!seen.add(p.method())) {
-                throw new BusinessRuleException("Payment method used twice: " + p.method());
-            }
-            if (p.method() == PaymentMethod.CASH) {
-                cashHanded = p.amount();
-            } else {
-                nonCash = nonCash.add(p.amount());
-                payments.add(newPayment(p.method(), p.amount(), p.referenceNo()));
-            }
-        }
-        if (nonCash.compareTo(amountDue) > 0) {
-            throw new BusinessRuleException("Card/other payments are more than the amount due");
-        }
-
-        BigDecimal cashDue = amountDue.subtract(nonCash);
-        BigDecimal change = ZERO;
-        if (cashDue.signum() == 0) {
-            if (cashHanded != null) {
-                throw new BusinessRuleException("Cash is not needed: other payments already cover the amount due");
-            }
-        } else {
-            if (cashHanded == null || cashHanded.compareTo(cashDue) < 0) {
-                throw new BusinessRuleException("Payments are less than the amount due");
-            }
-            change = cashHanded.subtract(cashDue);
-            payments.add(0, newPayment(PaymentMethod.CASH, cashDue, null));   // net cash kept
-        }
-        return new PaymentPlan(payments, change);
-    }
-
-    private Payment newPayment(PaymentMethod method, BigDecimal amount, String referenceNo) {
-        String ref = (referenceNo == null || referenceNo.isBlank()) ? null : referenceNo.trim();
-        return Payment.builder().method(method).amount(amount).status("COMPLETED").referenceNo(ref).build();
-    }
+//    private Payment newPayment(PaymentMethod method, BigDecimal amount, String referenceNo) {
+//        String ref = (referenceNo == null || referenceNo.isBlank()) ? null : referenceNo.trim();
+//        return Payment.builder().method(method).amount(amount).status("COMPLETED").referenceNo(ref).build();
+//    }
 
     private BigDecimal sum(List<SaleItem> items, Function<SaleItem, BigDecimal> field) {
         return items.stream().map(field).reduce(ZERO, BigDecimal::add);
