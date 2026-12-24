@@ -14,7 +14,6 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public class ProductResponse {
     private UUID id;
     private String sku;
@@ -23,7 +22,6 @@ public class ProductResponse {
     private String description;
     private UUID categoryId;
     private String categoryName;
-    private BigDecimal costPrice;
     private BigDecimal sellingPrice;
     private Integer stockQuantity;
     private Integer minimumStock;
@@ -31,4 +29,7 @@ public class ProductResponse {
     private String imageUrl;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private BigDecimal costPrice;
 }

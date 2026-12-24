@@ -251,16 +251,19 @@ class ReturnIntegrationTest extends AbstractIntegrationTest {
     void shiftCashCheck_countsOnlyTheDifferencePaid_notTheValueOfTheReturnedItem() {
         jdbc.update("DELETE FROM shifts");   // the shift opened in setUp has no cash counting
         data.cashDrawer(true);
+        UUID admin = data.user("admin1", "ADMIN");
         ShiftResponse shift = shiftService.openShift(cashier, new OpenShiftRequest(new BigDecimal("5000.00")));
 
         SaleResponse original = sellCash(cashier, a, 2, "2000.00");                                  // +2000
         exchange(cashier, original, 1, ReturnReason.CUSTOMER_CHANGED_MIND, b, 1, "500.00");          // +500 (1000 was credit, not cash)
 
-        ShiftResponse closed = shiftService.closeShift(
+        shiftService.closeShift(
                 shift.getId(), cashier, Role.CASHIER, new CloseShiftRequest(new BigDecimal("7500.00")));
+        // the expected cash is hidden from the cashier: look at it as the owner
+        ShiftResponse seenByOwner = shiftService.getShift(shift.getId(), admin, Role.ADMIN);
 
-        assertThat(closed.getExpectedCash()).isEqualByComparingTo("7500.00");   // 5000 + 2000 + 500
-        assertThat(closed.getCashDifference()).isEqualByComparingTo("0.00");
+        assertThat(seenByOwner.getExpectedCash()).isEqualByComparingTo("7500.00");   // 5000 + 2000 + 500
+        assertThat(seenByOwner.getCashDifference()).isEqualByComparingTo("0.00");
     }
 
     // ---------------- two returns at the same moment ----------------
