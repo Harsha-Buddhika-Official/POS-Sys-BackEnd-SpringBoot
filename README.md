@@ -27,8 +27,8 @@ REST API for a retail Point of Sale system. Currency: LKR (Rs.).
 - [x] Reports: sales summary, top products, low stock, daily sales, profit (admin only)
 - [x] First-admin seeder from environment variables
 - [x] Automated tests: unit tests and integration tests on a real PostgreSQL (checkout, returns, shift close)
-- [ ] Hide cost price from cashiers
-- [ ] Hide expected cash from cashiers at shift close (blind close)
+- [x] Hide cost price from cashiers
+- [x] Hide expected cash from cashiers at shift close (blind close)
 - [ ] Sale void/cancel
 - [ ] Production hardening (HTTPS, secure cookies, secrets)
 
