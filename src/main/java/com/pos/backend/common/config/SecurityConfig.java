@@ -37,7 +37,6 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity   // enables @PreAuthorize (role checks on controllers, next step)
-//@Profile("!nosecurity") //to bypass the security config for testing purposes
 public class SecurityConfig {
 
     @Bean
