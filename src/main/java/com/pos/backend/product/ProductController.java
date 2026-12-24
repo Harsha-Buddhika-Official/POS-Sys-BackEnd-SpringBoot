@@ -33,34 +33,64 @@ public class ProductController {
         return ResponseEntity.created(location).body(response);
     }
 
-    // Get all products, optionally filtered by categoryId  //test done
+//    // Get all products, optionally filtered by categoryId  //test done
+//    @GetMapping
+//    public List<ProductResponse> getProducts(@RequestParam(required = false) UUID categoryId) {
+//        return productService.getProducts(categoryId);
+//    }
+//
+//    // Get all products that are in stock, optionally filtered by categoryId  //test done
+//    @GetMapping("/in-stock")
+//    public List<ProductResponse> getInStock(@RequestParam(required = false) UUID categoryId) {
+//        return productService.getInStockProducts(categoryId);
+//    }
+//
+//    // Get all products that are sellable (in stock and active), optionally filtered by categoryId  //test done
+//    @GetMapping("/sellable")
+//    public List<ProductResponse> getSellable(@RequestParam(required = false) UUID categoryId) {
+//        return productService.getSellableProducts(categoryId);
+//    }
+//
+//    // Get product by barcode  //test done
+//    @GetMapping("/barcode/{barcode}")
+//    public ProductResponse getByBarcode(@PathVariable String barcode) {
+//        return productService.getByBarcode(barcode);
+//    }
+//
+//    // Get product by SKU  //test done
+//    @GetMapping("/{id}")
+//    public ProductResponse getProduct(@PathVariable UUID id) {
+//        return productService.getProduct(id);
+//    }
+
     @GetMapping
-    public List<ProductResponse> getProducts(@RequestParam(required = false) UUID categoryId) {
-        return productService.getProducts(categoryId);
+    public List<ProductResponse> getProducts(@RequestParam(required = false) UUID categoryId,
+                                             @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return productService.getProducts(categoryId, currentUser.getRole());
     }
 
-    // Get all products that are in stock, optionally filtered by categoryId  //test done
     @GetMapping("/in-stock")
-    public List<ProductResponse> getInStock(@RequestParam(required = false) UUID categoryId) {
-        return productService.getInStockProducts(categoryId);
+    public List<ProductResponse> getInStock(@RequestParam(required = false) UUID categoryId,
+                                            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return productService.getInStockProducts(categoryId, currentUser.getRole());
     }
 
-    // Get all products that are sellable (in stock and active), optionally filtered by categoryId  //test done
     @GetMapping("/sellable")
-    public List<ProductResponse> getSellable(@RequestParam(required = false) UUID categoryId) {
-        return productService.getSellableProducts(categoryId);
+    public List<ProductResponse> getSellable(@RequestParam(required = false) UUID categoryId,
+                                             @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return productService.getSellableProducts(categoryId, currentUser.getRole());
     }
 
-    // Get product by barcode  //test done
     @GetMapping("/barcode/{barcode}")
-    public ProductResponse getByBarcode(@PathVariable String barcode) {
-        return productService.getByBarcode(barcode);
+    public ProductResponse getByBarcode(@PathVariable String barcode,
+                                        @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return productService.getByBarcode(barcode, currentUser.getRole());
     }
 
-    // Get product by SKU  //test done
     @GetMapping("/{id}")
-    public ProductResponse getProduct(@PathVariable UUID id) {
-        return productService.getProduct(id);
+    public ProductResponse getProduct(@PathVariable UUID id,
+                                      @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return productService.getProduct(id, currentUser.getRole());
     }
 
     // Update product details (except stock and status) //test done

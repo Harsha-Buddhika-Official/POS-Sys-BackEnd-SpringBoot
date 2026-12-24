@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.pos.backend.user.Role;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -65,35 +66,67 @@ public class ProductService {
     }
 
     // ---------------- READ ----------------
-    public ProductResponse getProduct(UUID id) {
-        return toResponse(findProductOrThrow(id));
+//    public ProductResponse getProduct(UUID id) {
+//        return toResponse(findProductOrThrow(id));
+//    }
+//
+//    public List<ProductResponse> getProducts(UUID categoryId) {
+//        List<Product> products = (categoryId == null)
+//                ? productRepository.findAllByOrderByNameAsc()
+//                : productRepository.findByCategoryIdOrderByNameAsc(categoryId);
+//        return products.stream().map(this::toResponse).toList();
+//    }
+//
+//    public List<ProductResponse> getInStockProducts(UUID categoryId) {
+//        List<Product> products = (categoryId == null)
+//                ? productRepository.findByStockQuantityGreaterThanOrderByNameAsc(0)
+//                : productRepository.findByStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(0, categoryId);
+//        return products.stream().map(this::toResponse).toList();
+//    }
+//
+//    public List<ProductResponse> getSellableProducts(UUID categoryId) {
+//        List<Product> products = (categoryId == null)
+//                ? productRepository.findByStatusAndStockQuantityGreaterThanOrderByNameAsc(ACTIVE, 0)
+//                : productRepository.findByStatusAndStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(ACTIVE, 0, categoryId);
+//        return products.stream().map(this::toResponse).toList();
+//    }
+//
+//    public ProductResponse getByBarcode(String barcode) {
+//        String code = barcode.trim();
+//        return productRepository.findByBarcode(code)
+//                .map(this::toResponse)
+//                .orElseThrow(() -> new ResourceNotFoundException("Product not found for barcode: " + code));
+//    }
+
+    public ProductResponse getProduct(UUID id, Role viewer) {
+        return toResponse(findProductOrThrow(id), viewer);
     }
 
-    public List<ProductResponse> getProducts(UUID categoryId) {
+    public List<ProductResponse> getProducts(UUID categoryId, Role viewer) {
         List<Product> products = (categoryId == null)
                 ? productRepository.findAllByOrderByNameAsc()
                 : productRepository.findByCategoryIdOrderByNameAsc(categoryId);
-        return products.stream().map(this::toResponse).toList();
+        return products.stream().map(p -> toResponse(p, viewer)).toList();
     }
 
-    public List<ProductResponse> getInStockProducts(UUID categoryId) {
+    public List<ProductResponse> getInStockProducts(UUID categoryId, Role viewer) {
         List<Product> products = (categoryId == null)
                 ? productRepository.findByStockQuantityGreaterThanOrderByNameAsc(0)
                 : productRepository.findByStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(0, categoryId);
-        return products.stream().map(this::toResponse).toList();
+        return products.stream().map(p -> toResponse(p, viewer)).toList();
     }
 
-    public List<ProductResponse> getSellableProducts(UUID categoryId) {
+    public List<ProductResponse> getSellableProducts(UUID categoryId, Role viewer) {
         List<Product> products = (categoryId == null)
                 ? productRepository.findByStatusAndStockQuantityGreaterThanOrderByNameAsc(ACTIVE, 0)
                 : productRepository.findByStatusAndStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(ACTIVE, 0, categoryId);
-        return products.stream().map(this::toResponse).toList();
+        return products.stream().map(p -> toResponse(p, viewer)).toList();
     }
 
-    public ProductResponse getByBarcode(String barcode) {
+    public ProductResponse getByBarcode(String barcode, Role viewer) {
         String code = barcode.trim();
         return productRepository.findByBarcode(code)
-                .map(this::toResponse)
+                .map(p -> toResponse(p, viewer))
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found for barcode: " + code));
     }
 
@@ -255,7 +288,37 @@ public class ProductService {
         return value.trim();
     }
 
+//    private ProductResponse toResponse(Product p) {
+//        return ProductResponse.builder()
+//                .id(p.getId())
+//                .sku(p.getSku())
+//                .barcode(p.getBarcode())
+//                .name(p.getName())
+//                .description(p.getDescription())
+//                .categoryId(p.getCategory().getId())
+//                .categoryName(p.getCategory().getName())
+//                .costPrice(p.getCostPrice())
+//                .sellingPrice(p.getSellingPrice())
+//                .stockQuantity(p.getStockQuantity())
+//                .minimumStock(p.getMinimumStock())
+//                .status(p.getStatus())
+//                .imageUrl(p.getImageUrl())
+//                .createdAt(p.getCreatedAt())
+//                .updatedAt(p.getUpdatedAt())
+//                .build();
+//    }
+
+    // admin-only paths (create, update, restock, adjust): everything is shown
     private ProductResponse toResponse(Product p) {
+        return toResponse(p, true);
+    }
+
+    // read paths: the cost price is shown to ADMIN only
+    private ProductResponse toResponse(Product p, Role viewer) {
+        return toResponse(p, viewer == Role.ADMIN);
+    }
+
+    private ProductResponse toResponse(Product p, boolean showCost) {
         return ProductResponse.builder()
                 .id(p.getId())
                 .sku(p.getSku())
@@ -264,7 +327,7 @@ public class ProductService {
                 .description(p.getDescription())
                 .categoryId(p.getCategory().getId())
                 .categoryName(p.getCategory().getName())
-                .costPrice(p.getCostPrice())
+                .costPrice(showCost ? p.getCostPrice() : null)
                 .sellingPrice(p.getSellingPrice())
                 .stockQuantity(p.getStockQuantity())
                 .minimumStock(p.getMinimumStock())
