@@ -2,37 +2,31 @@
 
 REST API for a retail Point of Sale system. Currency: LKR (Rs.).
 
-> **Status:** Work in progress. The core flow works and is covered by automated tests, but it is not ready for production use yet (see [Roadmap](#roadmap)).
-
-For an explanation of the system architecture, feature modules, domain model, workflows, and code-reading paths, see the [Project Overview](docs/PROJECT_OVERVIEW.md).
+> **Status:** Feature-complete MVP, covered by automated tests. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before running it in production.
 
 ## Tech Stack
 
 - Java 21, Spring Boot 4, Spring Security 7, Hibernate 7
 - PostgreSQL with Flyway migrations
 - Maven
-- Tests: JUnit 5, AssertJ, Testcontainers (real PostgreSQL in Docker)
+- Tests: JUnit 5, AssertJ, Testcontainers (a real PostgreSQL in Docker)
 
 ## Features
 
-- [x] Session-based authentication with CSRF protection
-- [x] One active session per user (a new login ends the old session)
-- [x] Roles: `ADMIN` (owner) and `CASHIER`
-- [x] User, category, product and customer management
-- [x] Auto-generated SKU and barcode
-- [x] Restock (single and bulk), stock adjustments, stock movement history
-- [x] Store settings (store details, receipt footer, cash drawer on/off)
-- [x] Cashier shifts with optional cash drawer counting and expected cash check
-- [x] Sales: atomic checkout, per-item discounts, split payments (cash / card / other), change calculation, daily invoice numbers
-- [x] Receipts: original and reprint, with print audit
-- [x] Returns / exchanges (exchange only, 7-day window, defective items are not restocked)
-- [x] Reports: sales summary, top products, low stock, daily sales, profit (admin only)
-- [x] First-admin seeder from environment variables
-- [x] Automated tests: unit tests and integration tests on a real PostgreSQL (checkout, returns, shift close)
-- [x] Hide cost price from cashiers
-- [x] Hide expected cash from cashiers at shift close (blind close)
-- [ ] Sale void/cancel
-- [ ] Production hardening (HTTPS, secure cookies, secrets)
+- Session-based authentication with CSRF protection; one active session per user (a new login ends the old one)
+- Roles: `ADMIN` (owner) and `CASHIER`
+- User, category, product and customer management; auto-generated SKU and barcode
+- Stock: restock (single and bulk), adjustments, full stock movement history
+- Store settings: store details, receipt footer, cash drawer on/off
+- Cashier shifts with optional cash drawer counting; at close, the expected cash is checked (cash payments only)
+- Sales: atomic checkout, per-item discounts, split payments (cash / card / other), change calculation, daily invoice numbers
+- Receipts: original and reprint, with a print audit
+- Returns / exchanges (exchange only, 7-day window; defective items are not restocked)
+- Sale void (admin only, only while the sale's shift is open)
+- Reports (admin only): sales summary, top products, low stock, daily sales, profit
+- Role-based responses: cashiers never see the cost price or the expected cash at shift close
+- First-admin seeder from environment variables
+- Production profile: secure cookies, HTTPS-ready, no error details in responses
 
 ## Architecture
 
@@ -47,15 +41,17 @@ src/main/java/com/pos/backend/
 └── common/   (config, exception, util)
 
 src/test/java/com/pos/backend/   (unit + integration tests)
+docs/DEPLOYMENT.md               (server setup, HTTPS, backups)
 ```
 
 Key rules:
 - Money uses `BigDecimal`; prices and costs always come from the database, never from the request.
-- Checkout, restock and returns run in a single database transaction (all or nothing).
-- Stock is changed only by atomic SQL updates, so two cashiers can never oversell.
+- Checkout, restock, returns and voids run in a single database transaction (all or nothing).
+- Stock is changed only by atomic SQL updates, so two cashiers can never oversell. Voiding the same sale twice at once is blocked by a row lock.
 - Sale lines freeze the product name, SKU, price and cost at the time of sale.
 - Net sales = sum of sale totals minus the value of returned items; the money received (cash + card + other) adds up to it.
-- Cash drawer check at shift close counts only `CASH` payments (card/other and the value of returned items are not cash).
+- The cash drawer check at shift close counts only `CASH` payments (card/other, voided sales and the value of returned items are not cash).
+- Stock history is never erased: every change (sale, return, void, restock, adjustment) is a row.
 
 ## Database migrations
 
@@ -63,6 +59,7 @@ Flyway manages the schema (`ddl-auto: validate`).
 
 - `V1__init_schema.sql` is the complete baseline schema.
 - New changes go in new files (`V2__...`, `V3__...`). **Applied migrations are never edited.**
+- Flyway never baselines an unknown database (`baseline-on-migrate: false`).
 
 ## Getting Started
 
@@ -88,12 +85,13 @@ Flyway manages the schema (`ddl-auto: validate`).
    ADMIN_PASSWORD=choose_a_strong_password
    ADMIN_FULL_NAME=Store Owner
    ```
+   Optional in development: `DB_URL` (default `jdbc:postgresql://localhost:5432/pos`) and `CORS_ALLOWED_ORIGINS` (default `http://localhost:5173`).
 3. Run the application (Flyway creates the tables):
    ```bash
    ./mvnw spring-boot:run
    ```
 
-The API runs at `http://localhost:8080`. Allowed CORS origins are set with `app.cors.allowed-origins` in `application.yml`.
+The API runs at `http://localhost:8080`.
 
 On an empty system, the first `ADMIN` is created from `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
 **Remove `ADMIN_PASSWORD` from `.env` after the first start** and change the password after the first login.
@@ -106,6 +104,20 @@ Docker must be running (tests start a throw-away PostgreSQL container; your real
 ```bash
 ./mvnw test
 ```
+
+## Configuration
+
+| Variable | Purpose | Needed |
+|---|---|---|
+| `DB_USERNAME`, `DB_PASSWORD` | Database login | always |
+| `DB_URL` | JDBC URL | production (dev has a default) |
+| `CORS_ALLOWED_ORIGINS` | Allowed browser origins, comma separated | production (dev has a default) |
+| `SPRING_PROFILES_ACTIVE=prod` | Production profile (secure cookies, proxy headers) | production |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME` | First admin | first start only |
+
+## Deployment
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Ubuntu server, PostgreSQL, systemd service, HTTPS with Caddy, daily backups, updates and a security checklist.
 
 ## Authentication
 
@@ -130,12 +142,13 @@ Logging in on another device ends the previous session of the same user.
 | `/api/shifts` | Open / close / list shifts | cashier (own), admin (all) |
 | `/api/sales` | Checkout and sales history | cashier (own), admin (all) |
 | `/api/sales/{id}/receipt` | Print / reprint a receipt | cashier (own), admin (all) |
+| `/api/sales/{id}/void` | Cancel a sale made by mistake (shift still open) | admin |
 | `/api/returns/lookup` | Find a sale by invoice number for a return | all |
 | `/api/returns/exchange` | Exchange items | all |
 | `/api/reports/*` | Sales summary, top products, low stock, daily sales, profit | admin |
 
 ## Roadmap
 
-1. Role-based responses: hide cost price and expected cash from cashiers
-2. Production hardening: HTTPS, `secure` cookies, secrets, CSRF token scheme review
-3. Sale void/cancel
+- [ ] API documentation (OpenAPI / Swagger)
+- [ ] Refund / store credit (currently exchange only)
+- [ ] Multiple branches

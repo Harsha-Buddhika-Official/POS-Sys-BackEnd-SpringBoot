@@ -10,8 +10,7 @@ spring:
         format_sql: false
 
 server:
-  # The app runs behind a reverse proxy (nginx/Caddy) that terminates HTTPS and sends X-Forwarded-* headers.
-  # Without this the app thinks every request is plain http: cookies would not get "Secure", no HSTS.
+  address: 127.0.0.1   # only the reverse proxy (on the same machine) can reach the app
   forward-headers-strategy: native
   servlet:
     session:
