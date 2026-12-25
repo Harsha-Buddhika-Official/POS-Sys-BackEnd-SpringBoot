@@ -81,6 +81,17 @@ public class StockMovementService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    public void recordVoid(Product product, int quantityPutBack, UUID saleId, UUID userId) {
+        stockMovementRepository.save(StockMovement.builder()
+                .product(product)
+                .changeQty(quantityPutBack)        // stock වැඩි වෙන නිසා ධන
+                .reason(StockMovementReason.VOID)
+                .saleId(saleId)
+                .createdBy(userRepository.getReferenceById(userId))
+                .build());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public void recordReturn(Product product, int quantityReturned, UUID returnId, UUID userId) {
         stockMovementRepository.save(StockMovement.builder()
                 .product(product)

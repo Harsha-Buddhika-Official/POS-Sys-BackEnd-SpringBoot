@@ -4,6 +4,8 @@ REST API for a retail Point of Sale system. Currency: LKR (Rs.).
 
 > **Status:** Work in progress. The core flow works and is covered by automated tests, but it is not ready for production use yet (see [Roadmap](#roadmap)).
 
+For an explanation of the system architecture, feature modules, domain model, workflows, and code-reading paths, see the [Project Overview](docs/PROJECT_OVERVIEW.md).
+
 ## Tech Stack
 
 - Java 21, Spring Boot 4, Spring Security 7, Hibernate 7

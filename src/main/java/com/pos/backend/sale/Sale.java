@@ -59,6 +59,17 @@ public class Sale {
     @Column(nullable = false, length = 20)
     private String status;         // COMPLETED / VOIDED
 
+    // filled only when the sale is voided (the database enforces: voided <=> all three are set)
+    @Column(name = "void_reason", length = 255)
+    private String voidReason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "voided_by")
+    private User voidedBy;
+
+    @Column(name = "voided_at")
+    private LocalDateTime voidedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

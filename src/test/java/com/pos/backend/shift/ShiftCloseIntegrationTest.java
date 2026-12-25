@@ -100,8 +100,8 @@ class ShiftCloseIntegrationTest extends AbstractIntegrationTest {
         data.cashDrawer(true);
         ShiftResponse shift = shiftService.openShift(cashier, open("5000.00"));
         sell(4, PaymentMethod.CASH, "4000.00");
-        jdbc.update("UPDATE sales SET status = 'VOIDED'");
-
+        // before:  jdbc.update("UPDATE sales SET status = 'VOIDED'");
+        jdbc.update("UPDATE sales SET status = 'VOIDED', void_reason = 'test', voided_by = ?, voided_at = now()", admin);
         ShiftResponse closed = shiftService.closeShift(shift.getId(), cashier, Role.CASHIER, close("5000.00"));
 
         assertThat(asAdmin(closed).getExpectedCash()).isEqualByComparingTo("5000.00");
