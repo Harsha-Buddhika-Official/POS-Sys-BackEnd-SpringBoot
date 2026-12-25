@@ -1,5 +1,6 @@
 package com.pos.backend.sale.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -33,4 +34,14 @@ public class SaleResponse {
     private BigDecimal changeGiven;
 
     private LocalDateTime createdAt;
+
+    // Only filled for a voided sale (left out of the JSON otherwise)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String voidReason;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String voidedByName;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private LocalDateTime voidedAt;
 }

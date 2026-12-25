@@ -13,4 +13,7 @@ public interface SaleReturnRepository extends Repository<SaleReturn, UUID> {
 
     @EntityGraph(attributePaths = {"sale", "exchangeSale", "user", "items", "items.saleItem"})
     Optional<SaleReturn> findWithDetailsById(UUID id);
+
+    // is this sale the "exchange sale" of some return? (such a sale cannot be voided)
+    boolean existsByExchangeSaleId(UUID exchangeSaleId);
 }

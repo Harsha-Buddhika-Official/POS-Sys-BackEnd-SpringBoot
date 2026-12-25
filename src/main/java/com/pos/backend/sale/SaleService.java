@@ -23,6 +23,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.pos.backend.returns.SaleReturnRepository;
+import com.pos.backend.common.util.TextUtils;
+import com.pos.backend.user.UserRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -49,6 +52,8 @@ public class SaleService {
     private final CustomerRepository customerRepository;
     private final ShiftRepository shiftRepository;
     private final StockMovementService stockMovementService;
+    private final UserRepository userRepository;
+    private final SaleReturnRepository saleReturnRepository;
 
     // ---------------- CHECKOUT ----------------
     // ONE transaction: if anything fails, NOTHING is saved
@@ -133,6 +138,50 @@ public class SaleService {
 
         log.info("Sale {} completed by user {}, total {}, credit {}", invoiceNo, userId, total, credit);
         return toResponse(saved, plan.payments(), plan.change());
+    }
+
+    // ---------------- VOID ----------------
+    // Cancels a sale made by mistake. ADMIN only (the Controller enforces that).
+    // Allowed only while the sale's shift is still open, and only if nothing was returned from it.
+    // ONE transaction: the sale is marked voided AND all its stock goes back, or nothing happens.
+    @Transactional
+    public SaleResponse voidSale(UUID saleId, UUID actingUserId, String reason) {
+        // the row stays locked until we finish: a second void of the same sale has to wait, then sees "voided"
+        Sale sale = saleRepository.findByIdForUpdate(saleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sale not found: " + saleId));
+
+        if (!"COMPLETED".equals(sale.getStatus())) {
+            throw new BusinessRuleException("This sale is already voided");
+        }
+        if (!OPEN.equals(sale.getShift().getStatus())) {
+            throw new BusinessRuleException(
+                    "The shift of this sale is already closed. Use a return/exchange instead.");
+        }
+        if (sale.getItems().stream().anyMatch(i -> i.getReturnedQuantity() > 0)) {
+            throw new BusinessRuleException("Items of this sale were already returned, so it cannot be voided");
+        }
+        if (saleReturnRepository.existsByExchangeSaleId(saleId)) {
+            throw new BusinessRuleException("This sale is an exchange sale, so it cannot be voided");
+        }
+
+        // all four void fields together (the database requires that)
+        sale.setStatus("VOIDED");
+        sale.setVoidReason(TextUtils.collapseSpaces(reason.trim()));
+        sale.setVoidedBy(userRepository.getReferenceById(actingUserId));
+        sale.setVoidedAt(LocalDateTime.now());
+        saleRepository.saveAndFlush(sale);
+
+        // everything that was sold goes back on the shelf (same order every time: no deadlocks)
+        LocalDateTime now = LocalDateTime.now();
+        sale.getItems().stream()
+                .sorted(Comparator.comparing((SaleItem i) -> i.getProduct().getId()))
+                .forEach(item -> {
+                    productRepository.restoreStock(item.getProduct().getId(), item.getQuantity(), now);
+                    stockMovementService.recordVoid(item.getProduct(), item.getQuantity(), saleId, actingUserId);
+                });
+
+        log.info("Sale {} voided by user {}", sale.getInvoiceNo(), actingUserId);
+        return toResponse(sale, paymentRepository.findBySaleId(saleId), null);
     }
 
     // ---------------- READ ----------------
@@ -274,6 +323,9 @@ public class SaleService {
                 .items(s.getItems().stream().map(this::toItemResponse).toList())
                 .payments(payments.stream().map(this::toPaymentResponse).toList())
                 .changeGiven(change)
+                .voidReason(s.getVoidReason())
+                .voidedByName(s.getVoidedBy() == null ? null : s.getVoidedBy().getFullName())
+                .voidedAt(s.getVoidedAt())
                 .createdAt(s.getCreatedAt())
                 .build();
     }

@@ -1,8 +1,10 @@
 package com.pos.backend.sale;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -48,4 +50,8 @@ public interface SaleRepository extends Repository<Sale, UUID> {
     Optional<Sale> findWithDetailsByInvoiceNo(String invoiceNo);
 
     Optional<Sale> findById(UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Sale s WHERE s.id = :id")
+    Optional<Sale> findByIdForUpdate(@Param("id") UUID id);
 }
