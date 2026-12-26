@@ -2,6 +2,8 @@ package com.pos.backend.shift;
 
 import com.pos.backend.common.exception.BusinessRuleException;
 import com.pos.backend.common.exception.ResourceNotFoundException;
+import com.pos.backend.payment.PaymentMethod;
+import com.pos.backend.payment.PaymentRepository;
 import com.pos.backend.shift.dto.CloseShiftRequest;
 import com.pos.backend.shift.dto.OpenShiftRequest;
 import com.pos.backend.shift.dto.ShiftResponse;
@@ -13,8 +15,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.pos.backend.payment.PaymentMethod;
-import com.pos.backend.payment.PaymentRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -40,7 +40,6 @@ public class ShiftService {
     private final StoreSettingsService storeSettingsService;
     private final PaymentRepository paymentRepository;
 
-
     // ---------------- OPEN ----------------
 
     @Transactional
@@ -57,91 +56,77 @@ public class ShiftService {
 
         Shift shift = Shift.builder()
                 .user(user)
-                .openingCash(cashAmount(request.getOpeningCash(), "Opening cash"))
+                .openingCash(openingCashAmount(request.getOpeningCash()))
                 .status(OPEN)
                 .build();
 
         Shift saved = shiftRepository.saveAndFlush(shift);   // flush so openedAt is filled
         log.info("Shift {} opened by user {}", saved.getId(), userId);
-        return toResponse(saved);
+        return toResponse(saved, false);   // expected cash does not exist yet
     }
 
     // ---------------- CLOSE ----------------
 
-//    // The shift's owner closes it; an ADMIN may force-close anyone's (forgotten) shift
-//    @Transactional
-//    public ShiftResponse closeShift(UUID shiftId, UUID actingUserId, Role actingRole, CloseShiftRequest request) {
-//        Shift shift = findAccessibleShift(shiftId, actingUserId, actingRole);
-//        if (!OPEN.equals(shift.getStatus())) {
-//            throw new BusinessRuleException("Shift is already closed");
-//        }
-//
-////        shift.setClosingCash(cashAmount(request.getClosingCash(), "Closing cash"));
-//        if (shift.getOpeningCash() != null) {
-//            if (request.getClosingCash() == null) {
-//                throw new BusinessRuleException("Closing cash is required for this shift");
-//            }
-//            shift.setClosingCash(request.getClosingCash());
-//        }
-//        shift.setStatus(CLOSED);
-//        shift.setClosedAt(LocalDateTime.now());
-//        // TODO (Payments module): expectedCash = openingCash + CASH payments of this shift
-//
-//        if (shift.getUser().getId().equals(actingUserId)) {
-//            log.info("Shift {} closed by user {}", shiftId, actingUserId);
-//        } else {
-//            log.info("Shift {} force-closed by admin {}", shiftId, actingUserId);
-//        }
-//        return toResponse(shift);   // dirty checking saves the changes on commit
-//    }
-
+    // The shift's owner closes it; an ADMIN may force-close anyone's (forgotten) shift.
+    // Blind close: the cashier does NOT get the expected cash back, only the ADMIN does.
     @Transactional
     public ShiftResponse closeShift(UUID shiftId, UUID actingUserId, Role actingRole, CloseShiftRequest request) {
         Shift shift = findAccessibleShift(shiftId, actingUserId, actingRole);
         if (!OPEN.equals(shift.getStatus())) {
             throw new BusinessRuleException("Shift is already closed");
         }
+
         // Cash counting depends on how THIS shift was opened, not on today's drawer setting
         if (shift.getOpeningCash() != null) {
             if (request.getClosingCash() == null) {
                 throw new BusinessRuleException("Closing cash is required for this shift");
             }
+            // what the drawer should hold: opening cash + CASH payments of this shift
+            // (card/other payments and the value of returned items never enter the drawer)
             BigDecimal cashSales = paymentRepository.sumByShiftAndMethod(shiftId, PaymentMethod.CASH);
             shift.setClosingCash(request.getClosingCash());
             shift.setExpectedCash(shift.getOpeningCash().add(cashSales));
         }
+
         shift.setStatus(CLOSED);
         shift.setClosedAt(LocalDateTime.now());
+
         if (shift.getUser().getId().equals(actingUserId)) {
             log.info("Shift {} closed by user {}", shiftId, actingUserId);
         } else {
             log.info("Shift {} force-closed by admin {}", shiftId, actingUserId);
         }
-        return toResponse(shift);   // dirty checking saves the changes on commit
+        return toResponse(shift, actingRole == Role.ADMIN);   // dirty checking saves the changes on commit
     }
 
     // ---------------- READ ----------------
 
     // Empty if the user has no open shift (the Controller decides what HTTP status that means)
     public Optional<ShiftResponse> getCurrentShift(UUID userId) {
-        return shiftRepository.findByUserIdAndStatus(userId, OPEN).map(this::toResponse);
+        return shiftRepository.findByUserIdAndStatus(userId, OPEN).map(s -> toResponse(s, false));
     }
 
     public ShiftResponse getShift(UUID shiftId, UUID actingUserId, Role actingRole) {
-        return toResponse(findAccessibleShift(shiftId, actingUserId, actingRole));
+        return toResponse(findAccessibleShift(shiftId, actingUserId, actingRole), actingRole == Role.ADMIN);
     }
 
-    public List<ShiftResponse> getMyShifts(UUID userId) {
-        return shiftRepository.findByUserIdOrderByOpenedAtDesc(userId).stream().map(this::toResponse).toList();
+    public List<ShiftResponse> getMyShifts(UUID userId, Role role) {
+        return shiftRepository.findByUserIdOrderByOpenedAtDesc(userId).stream()
+                .map(s -> toResponse(s, role == Role.ADMIN))
+                .toList();
     }
 
     // Admin lists. WHO may call them is enforced by the Controller (@PreAuthorize).
     public List<ShiftResponse> getAllShifts() {
-        return shiftRepository.findAllByOrderByOpenedAtDesc().stream().map(this::toResponse).toList();
+        return shiftRepository.findAllByOrderByOpenedAtDesc().stream()
+                .map(s -> toResponse(s, true))
+                .toList();
     }
 
     public List<ShiftResponse> getOpenShifts() {
-        return shiftRepository.findByStatusOrderByOpenedAtDesc(OPEN).stream().map(this::toResponse).toList();
+        return shiftRepository.findByStatusOrderByOpenedAtDesc(OPEN).stream()
+                .map(s -> toResponse(s, true))
+                .toList();
     }
 
     // ---------------- helpers ----------------
@@ -159,17 +144,23 @@ public class ShiftService {
     }
 
     // Cash counting only applies when the store's cash drawer setting is on; otherwise stored as null
-    private BigDecimal cashAmount(BigDecimal value, String label) {
+    private BigDecimal openingCashAmount(BigDecimal value) {
         if (!storeSettingsService.isCashDrawerEnabled()) {
             return null;
         }
         if (value == null) {
-            throw new BusinessRuleException(label + " is required when the cash drawer is enabled");
+            throw new BusinessRuleException("Opening cash is required when the cash drawer is enabled");
         }
         return value;
     }
 
-    private ShiftResponse toResponse(Shift s) {
+    // revealCash = false for cashiers: they count the drawer WITHOUT knowing what it "should" hold
+    private ShiftResponse toResponse(Shift s, boolean revealCash) {
+        BigDecimal expected = revealCash ? s.getExpectedCash() : null;
+        BigDecimal difference = (revealCash && s.getClosingCash() != null && s.getExpectedCash() != null)
+                ? s.getClosingCash().subtract(s.getExpectedCash())
+                : null;
+
         return ShiftResponse.builder()
                 .id(s.getId())
                 .userId(s.getUser().getId())
@@ -177,13 +168,11 @@ public class ShiftService {
                 .userFullName(s.getUser().getFullName())
                 .openingCash(s.getOpeningCash())
                 .closingCash(s.getClosingCash())
-                .expectedCash(s.getExpectedCash())
+                .expectedCash(expected)
+                .cashDifference(difference)
                 .status(s.getStatus())
                 .openedAt(s.getOpenedAt())
                 .closedAt(s.getClosedAt())
-                .cashDifference(s.getClosingCash() != null && s.getExpectedCash() != null
-                        ? s.getClosingCash().subtract(s.getExpectedCash())
-                        : null)
                 .build();
     }
 }

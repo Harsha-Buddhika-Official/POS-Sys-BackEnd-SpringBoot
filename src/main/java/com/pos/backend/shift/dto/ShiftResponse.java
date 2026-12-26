@@ -1,5 +1,6 @@
 package com.pos.backend.shift.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -20,9 +21,15 @@ public class ShiftResponse {
     private String userFullName;
     private BigDecimal openingCash;
     private BigDecimal closingCash;
-    private BigDecimal expectedCash;
+//    private BigDecimal expectedCash;
     private String status;
     private LocalDateTime openedAt;
     private LocalDateTime closedAt;
-    private BigDecimal cashDifference;   // closingCash - expectedCash (negative = cash is short)
+//    private BigDecimal cashDifference;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private BigDecimal expectedCash;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private BigDecimal cashDifference;
 }

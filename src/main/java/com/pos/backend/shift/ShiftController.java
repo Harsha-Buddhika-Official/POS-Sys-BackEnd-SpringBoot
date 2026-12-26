@@ -30,7 +30,7 @@ public class ShiftController {
 
     private final ShiftService shiftService;
 
-    // open my shift (body {} when the cash drawer setting is off) //test done
+    // open my shift (body {} when the cash drawer setting is off)
     @PostMapping
     public ResponseEntity<ShiftResponse> open(@AuthenticationPrincipal CustomUserDetails currentUser,
                                               @Valid @RequestBody OpenShiftRequest request) {
@@ -42,8 +42,7 @@ public class ShiftController {
         return ResponseEntity.created(location).body(created);
     }
 
-
-    // my currently open shift (204 if I have none): the POS screen calls this after login //test done
+    // my currently open shift (204 if I have none): the POS screen calls this after login
     @GetMapping("/current")
     public ResponseEntity<ShiftResponse> current(@AuthenticationPrincipal CustomUserDetails currentUser) {
         return shiftService.getCurrentShift(currentUser.getId())
@@ -51,39 +50,43 @@ public class ShiftController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    // my shift history //test done
+    // my shift history (a cashier does not see the expected cash)
     @GetMapping("/mine")
     public ResponseEntity<List<ShiftResponse>> mine(@AuthenticationPrincipal CustomUserDetails currentUser) {
-        return ResponseEntity.ok(shiftService.getMyShifts(currentUser.getId()));
+        return ResponseEntity.ok(shiftService.getMyShifts(currentUser.getId(), currentUser.getRole()));
     }
 
-    // ADMIN: every shift //test done
+    // ADMIN: every shift
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ShiftResponse>> getAll() {
         return ResponseEntity.ok(shiftService.getAllShifts());
     }
 
-    // ADMIN: shifts still open (find forgotten ones) //test done
+    // ADMIN: shifts still open (find forgotten ones)
     @GetMapping("/open")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ShiftResponse>> getOpen() {
         return ResponseEntity.ok(shiftService.getOpenShifts());
     }
 
-    // one shift (mine, or any if I'm an ADMIN: the Service decides) //test done
+    // one shift (mine, or any if I'm an ADMIN: the Service decides)
     @GetMapping("/{id}")
     public ResponseEntity<ShiftResponse> getById(@PathVariable UUID id,
                                                  @AuthenticationPrincipal CustomUserDetails currentUser) {
-        return ResponseEntity.ok(shiftService.getShift(id, currentUser.getId(), currentUser.getRole()));
+        return ResponseEntity.ok(buildShiftResponse(id, currentUser));
     }
 
-    // close my shift (an ADMIN can force-close any shift) //test done
+    // close my shift (an ADMIN can force-close any shift)
     @PatchMapping("/{id}/close")
     public ResponseEntity<ShiftResponse> close(@PathVariable UUID id,
                                                @AuthenticationPrincipal CustomUserDetails currentUser,
                                                @Valid @RequestBody CloseShiftRequest request) {
         return ResponseEntity.ok(
                 shiftService.closeShift(id, currentUser.getId(), currentUser.getRole(), request));
+    }
+
+    private ShiftResponse buildShiftResponse(UUID id, CustomUserDetails currentUser) {
+        return shiftService.getShift(id, currentUser.getId(), currentUser.getRole());
     }
 }

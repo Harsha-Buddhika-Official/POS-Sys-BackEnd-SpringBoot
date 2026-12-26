@@ -1,5 +1,6 @@
 package com.pos.backend.product.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -21,7 +22,6 @@ public class ProductResponse {
     private String description;
     private UUID categoryId;
     private String categoryName;
-    private BigDecimal costPrice;
     private BigDecimal sellingPrice;
     private Integer stockQuantity;
     private Integer minimumStock;
@@ -29,4 +29,7 @@ public class ProductResponse {
     private String imageUrl;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private BigDecimal costPrice;
 }

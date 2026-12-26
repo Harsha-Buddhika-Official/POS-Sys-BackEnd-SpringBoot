@@ -1,0 +1,22 @@
+# Active with SPRING_PROFILES_ACTIVE=prod (on the server only).
+# Required environment variables: DB_URL, DB_USERNAME, DB_PASSWORD, CORS_ALLOWED_ORIGINS
+# (no defaults on purpose: the app refuses to start if one is missing).
+spring:
+  datasource:
+    url: ${DB_URL}
+  jpa:
+    properties:
+      hibernate:
+        format_sql: false
+
+server:
+  address: 127.0.0.1   # only the reverse proxy (on the same machine) can reach the app
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}   # e.g. https://pos.yourshop.lk

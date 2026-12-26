@@ -5,5 +5,6 @@ public enum StockMovementReason {
     RESTOCK,
     SALE,
     RETURN,
-    ADJUSTMENT
+    ADJUSTMENT,
+    VOID
 }

@@ -212,15 +212,19 @@ public class ReturnService {
 
             // Credit = what the customer actually paid for these units (discount included).
             // The LAST units of a line take exactly the remainder, so cents never go missing.
-            BigDecimal credit;
-            if (r.quantity() == remaining) {
-                BigDecimal creditedSoFar = returnItemRepository.sumCreditedBySaleItemId(item.getId());
-                credit = item.getLineTotal().subtract(creditedSoFar).max(ZERO);
-            } else {
-                credit = item.getLineTotal()
-                        .multiply(BigDecimal.valueOf(r.quantity()))
-                        .divide(BigDecimal.valueOf(item.getQuantity()), 2, RoundingMode.HALF_UP);
-            }
+//            BigDecimal credit;
+//            if (r.quantity() == remaining) {
+//                BigDecimal creditedSoFar = returnItemRepository.sumCreditedBySaleItemId(item.getId());
+//                credit = item.getLineTotal().subtract(creditedSoFar).max(ZERO);
+//            } else {
+//                credit = item.getLineTotal()
+//                        .multiply(BigDecimal.valueOf(r.quantity()))
+//                        .divide(BigDecimal.valueOf(item.getQuantity()), 2, RoundingMode.HALF_UP);
+//            }
+            // Credit = what the customer actually paid for these units (discount included)
+            BigDecimal credit = ReturnCreditCalculator.credit(
+                    item.getLineTotal(), item.getQuantity(), r.quantity(), remaining,
+                    () -> returnItemRepository.sumCreditedBySaleItemId(item.getId()));
             lines.add(new Line(item, r.quantity(), credit));
         }
 

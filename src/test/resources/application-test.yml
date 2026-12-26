@@ -1,0 +1,6 @@
+# Used only by tests. The container's own connection details override the datasource URL,
+# these plain values just stop the ${DB_USERNAME} placeholders in application.yml from being needed.
+spring:
+  datasource:
+    username: test
+    password: test
