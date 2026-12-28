@@ -1,6 +1,7 @@
 package com.pos.backend.product.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.pos.backend.product.DiscountType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -23,6 +24,9 @@ public class ProductResponse {
     private UUID categoryId;
     private String categoryName;
     private BigDecimal sellingPrice;
+    private DiscountType discountType;
+    private BigDecimal discountValue;
+    private BigDecimal discountPrice;
     private Integer stockQuantity;
     private Integer minimumStock;
     private String status;
