@@ -54,7 +54,7 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/customers/**" , "/api/products/**").authenticated()
                         .requestMatchers("/api/categories/**", "/api/products/**", "/api/stock-movements").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/shifts/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/shifts", "/api/shifts/open").hasRole("ADMIN")
 //                        .requestMatchers(HttpMethod.POST, "/api/users/**").permitAll()  // allow new user registration (no auth required) for now - i have to delete this later
                         .anyRequest().authenticated())
                 .logout(logout -> logout
