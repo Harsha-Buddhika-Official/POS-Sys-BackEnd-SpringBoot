@@ -22,7 +22,7 @@ public class CustomerRequest {
     @Size(max = 150, message = "Name must not exceed 150 characters")
     private String name;
 
-    // empty string is allowed (treated as "no phone")
+    @NotBlank(message = "Phone number is required")
     @Pattern(regexp = "^$|^\\+?[0-9]{9,15}$",
             message = "Phone must be 9-15 digits, optionally starting with '+'")
     private String phone;
