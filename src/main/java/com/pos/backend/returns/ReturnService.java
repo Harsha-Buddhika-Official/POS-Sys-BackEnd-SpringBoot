@@ -67,6 +67,7 @@ public class ReturnService {
                         .lineTotal(i.getLineTotal())
                         .paidPerUnit(i.getLineTotal().divide(
                                 BigDecimal.valueOf(i.getQuantity()), 2, RoundingMode.HALF_UP))
+                        .creditedSoFar(returnItemRepository.sumCreditedBySaleItemId(i.getId()))
                         .build())
                 .toList();
 

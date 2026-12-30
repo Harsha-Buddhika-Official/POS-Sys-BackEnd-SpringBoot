@@ -18,4 +18,5 @@ public class ReturnLookupItemResponse {
     private int returnableQuantity;   // quantity - returnedQuantity
     private BigDecimal lineTotal;     // what the customer paid for this line
     private BigDecimal paidPerUnit;   // lineTotal / quantity (for display only)
+    private BigDecimal creditedSoFar;
 }
