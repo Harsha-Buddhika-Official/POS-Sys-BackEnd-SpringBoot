@@ -22,12 +22,13 @@ public record CreateSaleRequest(
             @NotNull UUID productId,
 
             @Min(1) @Max(100000)
-            int quantity,
+            int quantity
 
             // rupees off this whole line (not per unit); null means no discount
-            @DecimalMin(value = "0.00", message = "Discount must not be negative")
-            @Digits(integer = 17, fraction = 2)
-            BigDecimal discount) {}
+//            @DecimalMin(value = "0.00", message = "Discount must not be negative")
+//            @Digits(integer = 17, fraction = 2)
+//            BigDecimal discount
+    ) {}
 
     public record Payment(
             @NotNull PaymentMethod method,
@@ -39,5 +40,6 @@ public record CreateSaleRequest(
             BigDecimal amount,
 
             @Size(max = 100)
-            String referenceNo) {}   // e.g. card slip number (optional)
+            String referenceNo
+    ) {}   // e.g. card slip number (optional)
 }

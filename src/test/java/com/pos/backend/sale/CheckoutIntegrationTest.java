@@ -51,15 +51,16 @@ class CheckoutIntegrationTest extends AbstractIntegrationTest {
     void checkout_savesSale_takesStock_recordsMovementAndPayment() {
         openShift(userId);
         UUID product = insertProduct("MOU-000001", "Logitech G102", "600.00", "1000.00", 10);
+        jdbc.update("UPDATE products SET discount_type = 'FIXED', discount_value = 100.00 WHERE id = ?", product);
 
         SaleResponse sale = saleService.createSale(userId, new CreateSaleRequest(
                 null,
-                List.of(new CreateSaleRequest.Item(product, 3, new BigDecimal("100.00"))),   // 3 x 1000 - 100 discount
+                List.of(new CreateSaleRequest.Item(product, 3)),   // 3 x (1000 - 100 off)
                 List.of(new CreateSaleRequest.Payment(PaymentMethod.CASH, new BigDecimal("3000.00"), null))));
 
         // response
-        assertThat(sale.getTotal()).isEqualByComparingTo("2900.00");
-        assertThat(sale.getChangeGiven()).isEqualByComparingTo("100.00");
+        assertThat(sale.getTotal()).isEqualByComparingTo("2700.00");
+        assertThat(sale.getChangeGiven()).isEqualByComparingTo("300.00");
         assertThat(sale.getInvoiceNo()).matches("INV-\\d{8}-0001");
 
         // stock went down
@@ -76,7 +77,7 @@ class CheckoutIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> payment = jdbc.queryForMap(
                 "SELECT method, amount FROM payments WHERE sale_id = ?", sale.getId());
         assertThat(payment.get("method")).isEqualTo("CASH");
-        assertThat((BigDecimal) payment.get("amount")).isEqualByComparingTo("2900.00");
+        assertThat((BigDecimal) payment.get("amount")).isEqualByComparingTo("2700.00");
 
         // snapshots: name, price AND cost are frozen on the sale line
         Map<String, Object> line = jdbc.queryForMap(
@@ -86,8 +87,8 @@ class CheckoutIntegrationTest extends AbstractIntegrationTest {
         assertThat(line.get("product_sku")).isEqualTo("MOU-000001");
         assertThat((BigDecimal) line.get("unit_price")).isEqualByComparingTo("1000.00");
         assertThat((BigDecimal) line.get("unit_cost")).isEqualByComparingTo("600.00");
-        assertThat((BigDecimal) line.get("discount")).isEqualByComparingTo("100.00");
-        assertThat((BigDecimal) line.get("line_total")).isEqualByComparingTo("2900.00");
+        assertThat((BigDecimal) line.get("discount")).isEqualByComparingTo("300.00");
+        assertThat((BigDecimal) line.get("line_total")).isEqualByComparingTo("2700.00");
     }
 
     @Test
@@ -128,8 +129,8 @@ class CheckoutIntegrationTest extends AbstractIntegrationTest {
         // the first item is fine, the second wants more than the 5 in stock
         CreateSaleRequest request = new CreateSaleRequest(
                 null,
-                List.of(new CreateSaleRequest.Item(plenty, 1, null),
-                        new CreateSaleRequest.Item(scarce, 99, null)),
+                List.of(new CreateSaleRequest.Item(plenty, 1),
+                        new CreateSaleRequest.Item(scarce, 99)),
                 List.of(new CreateSaleRequest.Payment(PaymentMethod.CASH, new BigDecimal("500000.00"), null)));
 
         assertThatThrownBy(() -> saleService.createSale(userId, request))
@@ -230,7 +231,7 @@ class CheckoutIntegrationTest extends AbstractIntegrationTest {
     private CreateSaleRequest simpleCashSale(UUID product, int quantity, String cashHanded) {
         return new CreateSaleRequest(
                 null,
-                List.of(new CreateSaleRequest.Item(product, quantity, null)),
+                List.of(new CreateSaleRequest.Item(product, quantity)),
                 List.of(new CreateSaleRequest.Payment(PaymentMethod.CASH, new BigDecimal(cashHanded), null)));
     }
 

@@ -220,6 +220,43 @@ public class SaleService {
     }
 
     // Price comes from the DATABASE, never from the request (the client can't set its own price)
+//    private List<SaleItem> buildItems(List<CreateSaleRequest.Item> requested) {
+//        Set<UUID> seen = new HashSet<>();
+//        List<SaleItem> items = new ArrayList<>();
+//
+//        for (CreateSaleRequest.Item r : requested) {
+//            if (!seen.add(r.productId())) {
+//                throw new BusinessRuleException("The same product appears more than once. Increase its quantity instead.");
+//            }
+//            Product product = productRepository.findById(r.productId())
+//                    .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + r.productId()));
+//            if (!ACTIVE.equals(product.getStatus())) {
+//                throw new BusinessRuleException("Product is inactive: " + product.getName());
+//            }
+//
+//            BigDecimal gross = product.getSellingPrice().multiply(BigDecimal.valueOf(r.quantity()));
+//            BigDecimal discount = (r.discount() == null) ? ZERO : r.discount();
+//            if (discount.compareTo(gross) > 0) {
+//                throw new BusinessRuleException("Discount is more than the item amount: " + product.getName());
+//            }
+//
+//            items.add(SaleItem.builder()
+//                    .product(product)
+//                    .productName(product.getName())
+//                    .productSku(product.getSku())
+//                    .quantity(r.quantity())
+//                    .returnedQuantity(0)
+//                    .unitPrice(product.getSellingPrice())
+//                    .unitCost(product.getCostPrice())
+//                    .subtotal(gross)
+//                    .discount(discount)
+//                    .lineTotal(gross.subtract(discount))
+//                    .build());
+//        }
+//        return items;
+//    }
+
+    // Price AND discount come from the DATABASE, never from the request
     private List<SaleItem> buildItems(List<CreateSaleRequest.Item> requested) {
         Set<UUID> seen = new HashSet<>();
         List<SaleItem> items = new ArrayList<>();
@@ -234,11 +271,14 @@ public class SaleService {
                 throw new BusinessRuleException("Product is inactive: " + product.getName());
             }
 
-            BigDecimal gross = product.getSellingPrice().multiply(BigDecimal.valueOf(r.quantity()));
-            BigDecimal discount = (r.discount() == null) ? ZERO : r.discount();
-            if (discount.compareTo(gross) > 0) {
-                throw new BusinessRuleException("Discount is more than the item amount: " + product.getName());
-            }
+            BigDecimal quantity = BigDecimal.valueOf(r.quantity());
+            BigDecimal unitPrice = product.getSellingPrice();
+            BigDecimal discountPrice = product.getDiscountPrice();
+
+            BigDecimal gross = unitPrice.multiply(quantity);
+            BigDecimal discount = discountPrice == null
+                    ? ZERO
+                    : unitPrice.subtract(discountPrice).multiply(quantity);
 
             items.add(SaleItem.builder()
                     .product(product)
@@ -246,7 +286,7 @@ public class SaleService {
                     .productSku(product.getSku())
                     .quantity(r.quantity())
                     .returnedQuantity(0)
-                    .unitPrice(product.getSellingPrice())
+                    .unitPrice(unitPrice)
                     .unitCost(product.getCostPrice())
                     .subtotal(gross)
                     .discount(discount)
@@ -255,52 +295,6 @@ public class SaleService {
         }
         return items;
     }
-
-//    private record PaymentPlan(List<Payment> payments, BigDecimal change) {}
-
-    // CARD/OTHER: the amount is exactly what was charged.
-    // CASH: the amount is what the customer handed over; we keep (total - non-cash) and give the rest back.
-//    private PaymentPlan planPayments(BigDecimal amountDue, List<CreateSaleRequest.Payment> requested) {
-//        Set<PaymentMethod> seen = EnumSet.noneOf(PaymentMethod.class);
-//        List<Payment> payments = new ArrayList<>();
-//        BigDecimal nonCash = ZERO;
-//        BigDecimal cashHanded = null;
-//
-//        for (CreateSaleRequest.Payment p : requested) {
-//            if (!seen.add(p.method())) {
-//                throw new BusinessRuleException("Payment method used twice: " + p.method());
-//            }
-//            if (p.method() == PaymentMethod.CASH) {
-//                cashHanded = p.amount();
-//            } else {
-//                nonCash = nonCash.add(p.amount());
-//                payments.add(newPayment(p.method(), p.amount(), p.referenceNo()));
-//            }
-//        }
-//        if (nonCash.compareTo(amountDue) > 0) {
-//            throw new BusinessRuleException("Card/other payments are more than the amount due");
-//        }
-//
-//        BigDecimal cashDue = amountDue.subtract(nonCash);
-//        BigDecimal change = ZERO;
-//        if (cashDue.signum() == 0) {
-//            if (cashHanded != null) {
-//                throw new BusinessRuleException("Cash is not needed: other payments already cover the amount due");
-//            }
-//        } else {
-//            if (cashHanded == null || cashHanded.compareTo(cashDue) < 0) {
-//                throw new BusinessRuleException("Payments are less than the amount due");
-//            }
-//            change = cashHanded.subtract(cashDue);
-//            payments.add(0, newPayment(PaymentMethod.CASH, cashDue, null));   // net cash kept
-//        }
-//        return new PaymentPlan(payments, change);
-//    }
-
-//    private Payment newPayment(PaymentMethod method, BigDecimal amount, String referenceNo) {
-//        String ref = (referenceNo == null || referenceNo.isBlank()) ? null : referenceNo.trim();
-//        return Payment.builder().method(method).amount(amount).status("COMPLETED").referenceNo(ref).build();
-//    }
 
     private BigDecimal sum(List<SaleItem> items, Function<SaleItem, BigDecimal> field) {
         return items.stream().map(field).reduce(ZERO, BigDecimal::add);

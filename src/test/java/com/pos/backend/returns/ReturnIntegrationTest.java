@@ -132,14 +132,15 @@ class ReturnIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void partialReturns_creditsAddUpToExactlyWhatWasPaid() {
-        // 3 units at 40.00 = 120.00, minus a 20.00 discount: the customer paid 100.00
         UUID c = data.product(category, "MOU-000004", "Cents", "10.00", "40.00", 10);
         UUID e = data.product(category, "MOU-000005", "Expensive", "50.00", "100.00", 20);
-        SaleResponse original = saleService.createSale(cashier, new CreateSaleRequest(
-                null,
-                List.of(new CreateSaleRequest.Item(c, 3, new BigDecimal("20.00"))),
-                List.of(new CreateSaleRequest.Payment(PaymentMethod.CASH, new BigDecimal("100.00"), null))));
+        SaleResponse original = sellCash(cashier, c, 3, "120.00");
         UUID line = original.getItems().get(0).getId();
+
+        // an older sale with a manual 20.00 discount on the line: the customer paid 100.00 for 3 units
+        jdbc.update("UPDATE sale_items SET discount = 20.00, line_total = 100.00 WHERE id = ?", line);
+        jdbc.update("UPDATE sales SET discount = 20.00, total = 100.00 WHERE id = ?", original.getId());
+        jdbc.update("UPDATE payments SET amount = 100.00 WHERE sale_id = ?", original.getId());
 
         // one unit back, three times, each time for an item worth 100.00
         exchange(cashier, original, line, 1, ReturnReason.OTHER, e, 1, "100.00");
@@ -315,7 +316,7 @@ class ReturnIntegrationTest extends AbstractIntegrationTest {
     private SaleResponse sellCash(UUID user, UUID product, int units, String cashHanded) {
         return saleService.createSale(user, new CreateSaleRequest(
                 null,
-                List.of(new CreateSaleRequest.Item(product, units, null)),
+                List.of(new CreateSaleRequest.Item(product, units)),
                 List.of(new CreateSaleRequest.Payment(PaymentMethod.CASH, new BigDecimal(cashHanded), null))));
     }
 
@@ -336,7 +337,7 @@ class ReturnIntegrationTest extends AbstractIntegrationTest {
                 original.getId(),
                 reason,
                 List.of(new CreateExchangeRequest.ReturnedItem(lineId, returnQty)),
-                List.of(new CreateSaleRequest.Item(newProduct, newQty, null)),
+                List.of(new CreateSaleRequest.Item(newProduct, newQty)),
                 null,
                 payments));
     }
