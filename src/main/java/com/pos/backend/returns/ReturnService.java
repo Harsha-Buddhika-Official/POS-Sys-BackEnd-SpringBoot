@@ -11,9 +11,13 @@ import com.pos.backend.sale.SaleRepository;
 import com.pos.backend.sale.SaleService;
 import com.pos.backend.sale.dto.SaleResponse;
 import com.pos.backend.stockmovement.StockMovementService;
+import com.pos.backend.user.Role;
 import com.pos.backend.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,8 +52,7 @@ public class ReturnService {
     private record Line(SaleItem item, int qty, BigDecimal credit) {}
 
     // ---------------- LOOKUP ----------------
-    // The return screen: the cashier types an invoice number. ANY cashier may look up ANY sale here
-    // (a return often comes to a different cashier than the one who sold it).
+    // ANY cashier may look up ANY sale here (a return often comes to a different cashier)
     public ReturnLookupResponse lookup(String invoiceNo) {
         String no = invoiceNo.trim().toUpperCase(Locale.ROOT);
         Sale sale = saleRepository.findWithDetailsByInvoiceNo(no)
@@ -90,7 +93,6 @@ public class ReturnService {
 
     // ---------------- EXCHANGE ----------------
     // ONE transaction: if anything fails, NOTHING is saved
-    // (no stock change, no exchange sale, no return record).
     @Transactional
     public ReturnResponse createExchange(UUID userId, CreateExchangeRequest request) {
 
@@ -108,9 +110,8 @@ public class ReturnService {
         // Defective items are NOT put back on the shelf
         boolean restock = request.reason() != ReturnReason.DEFECTIVE;
 
-        // 2. Returned units: mark as returned (atomic) and, if sellable again, put back in stock.
-        //    This happens BEFORE the exchange sale, so the customer can swap for the same product
-        //    even when its stock is 0.
+        // 2. Mark as returned (atomic) and restock BEFORE the exchange sale,
+        //    so the customer can swap for the same product even when its stock is 0
         LocalDateTime now = LocalDateTime.now();
         for (Line l : lines) {
             if (saleItemRepository.increaseReturnedQuantity(l.item().getId(), l.qty()) == 0) {
@@ -121,14 +122,13 @@ public class ReturnService {
             }
         }
 
-        // 3. The replacement items = a normal checkout; the customer pays only (total - credit).
-        //    Checks inside: open shift, stock, prices from the DB, total >= credit, payments.
+        // 3. The replacement items = a normal checkout; the customer pays only (total - credit)
         SaleResponse exchange = saleService.checkout(
                 userId, request.customerId(), request.newItems(), request.payments(), totalCredit);
         Sale exchangeSale = saleRepository.findById(exchange.getId())
                 .orElseThrow(() -> new IllegalStateException("Exchange sale was not saved"));
 
-        // 4. The return record (needs the exchange sale's id, and is needed by the RETURN movements)
+        // 4. The return record
         SaleReturn saleReturn = SaleReturn.builder()
                 .sale(sale)
                 .exchangeSale(exchangeSale)
@@ -175,6 +175,52 @@ public class ReturnService {
                 .build();
     }
 
+    // ---------------- ADMIN READ ----------------
+    public Page<ReturnSummaryResponse> getReturns(int page, int size) {
+        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100),
+                Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        return saleReturnRepository.findAllBy(pageable)
+                .map(r -> ReturnSummaryResponse.builder()
+                        .id(r.getId())
+                        .originalInvoiceNo(r.getSale().getInvoiceNo())
+                        .exchangeInvoiceNo(r.getExchangeSale().getInvoiceNo())
+                        .reason(r.getReason())
+                        .cashierName(r.getUser().getFullName())
+                        .totalCredited(r.getTotalCreditedAmount())
+                        .exchangeTotal(r.getExchangeSale().getTotal())
+                        .amountPaid(r.getExchangeSale().getTotal().subtract(r.getTotalCreditedAmount()))
+                        .createdAt(r.getCreatedAt())
+                        .build());
+    }
+
+    public ReturnResponse getReturn(UUID id, UUID adminId) {
+        SaleReturn r = saleReturnRepository.findWithDetailsById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Return not found: " + id));
+        SaleResponse exchange = saleService.getSale(r.getExchangeSale().getId(), adminId, Role.ADMIN);
+
+        return ReturnResponse.builder()
+                .id(r.getId())
+                .saleId(r.getSale().getId())
+                .originalInvoiceNo(r.getSale().getInvoiceNo())
+                .reason(r.getReason())
+                .cashierName(r.getUser().getFullName())
+                .items(r.getItems().stream().map(i -> ReturnItemResponse.builder()
+                        .saleItemId(i.getSaleItem().getId())
+                        .productName(i.getSaleItem().getProductName())
+                        .productSku(i.getSaleItem().getProductSku())
+                        .quantityReturned(i.getQuantityReturned())
+                        .creditedAmount(i.getCreditedAmount())
+                        .build()).toList())
+                .restockedToStock(r.getReason() != ReturnReason.DEFECTIVE)
+                .totalCredited(r.getTotalCreditedAmount())
+                .exchangeTotal(exchange.getTotal())
+                .amountPaid(exchange.getTotal().subtract(r.getTotalCreditedAmount()))
+                .exchangeSale(exchange)
+                .createdAt(r.getCreatedAt())
+                .build();
+    }
+
     // ---------------- helpers ----------------
 
     // null = the sale can be returned; otherwise the reason it can't
@@ -188,7 +234,7 @@ public class ReturnService {
         return null;
     }
 
-    // Checks every returned line and works out its credit.
+    // Checks every returned line and works out its credit
     private List<Line> buildLines(Sale sale, List<CreateExchangeRequest.ReturnedItem> requested) {
         Map<UUID, SaleItem> saleLines = sale.getItems().stream()
                 .collect(Collectors.toMap(SaleItem::getId, Function.identity()));
@@ -211,17 +257,6 @@ public class ReturnService {
                         + "' can still be returned");
             }
 
-            // Credit = what the customer actually paid for these units (discount included).
-            // The LAST units of a line take exactly the remainder, so cents never go missing.
-//            BigDecimal credit;
-//            if (r.quantity() == remaining) {
-//                BigDecimal creditedSoFar = returnItemRepository.sumCreditedBySaleItemId(item.getId());
-//                credit = item.getLineTotal().subtract(creditedSoFar).max(ZERO);
-//            } else {
-//                credit = item.getLineTotal()
-//                        .multiply(BigDecimal.valueOf(r.quantity()))
-//                        .divide(BigDecimal.valueOf(item.getQuantity()), 2, RoundingMode.HALF_UP);
-//            }
             // Credit = what the customer actually paid for these units (discount included)
             BigDecimal credit = ReturnCreditCalculator.credit(
                     item.getLineTotal(), item.getQuantity(), r.quantity(), remaining,
