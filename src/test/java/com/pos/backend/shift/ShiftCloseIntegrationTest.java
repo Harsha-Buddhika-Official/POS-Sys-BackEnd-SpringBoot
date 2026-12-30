@@ -282,7 +282,7 @@ class ShiftCloseIntegrationTest extends AbstractIntegrationTest {
     private CreateSaleRequest sale(int units, PaymentMethod method, String amount) {
         return new CreateSaleRequest(
                 null,
-                List.of(new CreateSaleRequest.Item(product, units, null)),
+                List.of(new CreateSaleRequest.Item(product, units)),
                 List.of(new CreateSaleRequest.Payment(method, new BigDecimal(amount), null)));
     }
 

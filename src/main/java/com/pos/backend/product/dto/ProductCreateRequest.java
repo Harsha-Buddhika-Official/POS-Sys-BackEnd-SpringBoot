@@ -1,11 +1,7 @@
 package com.pos.backend.product.dto;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import com.pos.backend.product.DiscountType;
+import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -23,6 +19,8 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class ProductCreateRequest {
+
+    private DiscountType discountType;
 
     @NotBlank(message = "Name must not be blank")
     @Size(max = 150, message = "Name must not exceed 150 characters")
@@ -43,6 +41,21 @@ public class ProductCreateRequest {
     @DecimalMin(value = "0.00", message = "Selling price must not be negative")
     @Digits(integer = 17, fraction = 2, message = "Selling price allows at most 2 decimal places")
     private BigDecimal sellingPrice;
+
+    @DecimalMin(value = "0.01", message = "Discount must be greater than zero")
+    @Digits(integer = 17, fraction = 2, message = "Discount allows at most 2 decimal places")
+    private BigDecimal discountValue;
+
+    @AssertTrue(message = "Discount needs both type and value, and must be less than the price (or 100%)")
+    public boolean isDiscountValid() {
+        if (discountType == null || discountValue == null) {
+            return discountType == null && discountValue == null;
+        }
+        BigDecimal limit = discountType == DiscountType.PERCENTAGE
+                ? BigDecimal.valueOf(100)
+                : sellingPrice;
+        return limit == null || discountValue.compareTo(limit) < 0;
+    }
 
     @NotNull(message = "Initial stock is required")
     @Min(value = 0, message = "Initial stock must not be negative")

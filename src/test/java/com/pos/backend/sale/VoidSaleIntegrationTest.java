@@ -264,7 +264,7 @@ class VoidSaleIntegrationTest extends AbstractIntegrationTest {
     private SaleResponse sell(int units, String cashHanded) {
         return saleService.createSale(cashier, new CreateSaleRequest(
                 null,
-                List.of(new CreateSaleRequest.Item(a, units, null)),
+                List.of(new CreateSaleRequest.Item(a, units)),
                 List.of(new CreateSaleRequest.Payment(PaymentMethod.CASH, new BigDecimal(cashHanded), null))));
     }
 
@@ -274,7 +274,7 @@ class VoidSaleIntegrationTest extends AbstractIntegrationTest {
                 sale.getId(),
                 ReturnReason.CUSTOMER_CHANGED_MIND,
                 List.of(new CreateExchangeRequest.ReturnedItem(sale.getItems().get(0).getId(), returnQty)),
-                List.of(new CreateSaleRequest.Item(newProduct, newQty, null)),
+                List.of(new CreateSaleRequest.Item(newProduct, newQty)),
                 null,
                 List.of(new CreateSaleRequest.Payment(PaymentMethod.CASH, new BigDecimal(cashHanded), null))));
     }

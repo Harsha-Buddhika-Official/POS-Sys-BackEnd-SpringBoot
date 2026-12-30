@@ -51,6 +51,8 @@ public class ProductService {
                 .category(category)
                 .costPrice(request.getCostPrice())
                 .sellingPrice(request.getSellingPrice())
+                .discountType(request.getDiscountType())
+                .discountValue(request.getDiscountValue())
                 .stockQuantity(request.getInitialStock())
                 .minimumStock(request.getMinimumStock())
                 .status(ACTIVE)
@@ -66,37 +68,6 @@ public class ProductService {
     }
 
     // ---------------- READ ----------------
-//    public ProductResponse getProduct(UUID id) {
-//        return toResponse(findProductOrThrow(id));
-//    }
-//
-//    public List<ProductResponse> getProducts(UUID categoryId) {
-//        List<Product> products = (categoryId == null)
-//                ? productRepository.findAllByOrderByNameAsc()
-//                : productRepository.findByCategoryIdOrderByNameAsc(categoryId);
-//        return products.stream().map(this::toResponse).toList();
-//    }
-//
-//    public List<ProductResponse> getInStockProducts(UUID categoryId) {
-//        List<Product> products = (categoryId == null)
-//                ? productRepository.findByStockQuantityGreaterThanOrderByNameAsc(0)
-//                : productRepository.findByStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(0, categoryId);
-//        return products.stream().map(this::toResponse).toList();
-//    }
-//
-//    public List<ProductResponse> getSellableProducts(UUID categoryId) {
-//        List<Product> products = (categoryId == null)
-//                ? productRepository.findByStatusAndStockQuantityGreaterThanOrderByNameAsc(ACTIVE, 0)
-//                : productRepository.findByStatusAndStockQuantityGreaterThanAndCategoryIdOrderByNameAsc(ACTIVE, 0, categoryId);
-//        return products.stream().map(this::toResponse).toList();
-//    }
-//
-//    public ProductResponse getByBarcode(String barcode) {
-//        String code = barcode.trim();
-//        return productRepository.findByBarcode(code)
-//                .map(this::toResponse)
-//                .orElseThrow(() -> new ResourceNotFoundException("Product not found for barcode: " + code));
-//    }
 
     public ProductResponse getProduct(UUID id, Role viewer) {
         return toResponse(findProductOrThrow(id), viewer);
@@ -143,6 +114,8 @@ public class ProductService {
         product.setDescription(cleanOptional(request.getDescription()));
         product.setCostPrice(request.getCostPrice());
         product.setSellingPrice(request.getSellingPrice());
+        product.setDiscountType(request.getDiscountType());
+        product.setDiscountValue(request.getDiscountValue());
         product.setMinimumStock(request.getMinimumStock());
         product.setImageUrl(cleanOptional(request.getImageUrl()));
 
@@ -181,7 +154,6 @@ public class ProductService {
         if (distinct != request.items().size()) {
             throw new BusinessRuleException("Same product appears more than once");
         }
-        // හැම වෙලේම එකම order එකට lock කිරීමෙන් deadlock වළකිනවා
         return request.items().stream()
                 .sorted(Comparator.comparing(BulkRestockRequest.Item::productId))
                 .map(i -> applyRestock(i.productId(), i.quantity(), userId))
@@ -329,6 +301,9 @@ public class ProductService {
                 .categoryName(p.getCategory().getName())
                 .costPrice(showCost ? p.getCostPrice() : null)
                 .sellingPrice(p.getSellingPrice())
+                .discountType(p.getDiscountType())
+                .discountValue(p.getDiscountValue())
+                .discountPrice(p.getDiscountPrice())
                 .stockQuantity(p.getStockQuantity())
                 .minimumStock(p.getMinimumStock())
                 .status(p.getStatus())

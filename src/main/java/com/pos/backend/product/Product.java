@@ -5,6 +5,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -44,6 +46,13 @@ public class Product {
     @Column(name="selling_price", nullable = false, precision = 19, scale = 2)
     private BigDecimal sellingPrice;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "discount_type", length = 20)
+    private DiscountType discountType;
+
+    @Column(name = "discount_value", precision = 19, scale = 2)
+    private BigDecimal discountValue;
+
     @Column(name = "stock_quantity", nullable = false)
     private Integer stockQuantity;
 
@@ -63,4 +72,15 @@ public class Product {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime  updatedAt;
+
+    public BigDecimal getDiscountPrice() {
+        if (discountType == null || discountValue == null) {
+            return null;
+        }
+        BigDecimal off = discountType == DiscountType.FIXED
+                ? discountValue
+                : sellingPrice.multiply(discountValue)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        return sellingPrice.subtract(off);
+    }
 }
